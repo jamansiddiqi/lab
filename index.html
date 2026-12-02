@@ -110,6 +110,9 @@
   .mktChips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;min-height:0}
   .mktChips span{background:#e8f0fe;border:1px solid #b9cdfb;border-radius:10px;padding:1px 6px 1px 9px;font-size:10px;display:inline-flex;align-items:center;gap:4px}
   .mktChips span b{cursor:pointer;color:#555;font-weight:700;font-size:12px}
+  .dropToggleBtn{width:100%;text-align:left;background:#fff;border:1px solid #b9c5d4;border-radius:4px;padding:8px 10px;font-size:14px;font-family:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;color:#2b3a4a}
+  .dropToggleBtn:hover{border-color:#8aa0b8}
+  .dropArrow{font-size:10px;color:#888}
   .toolbar button#bFormat{background:#7c3aed;color:#fff;border-color:#7c3aed}
   .toolbar button#bFormat:hover{background:#6525d6;border-color:#6525d6}
   .fmtmodal{width:min(900px,96vw);max-height:92vh;display:flex;flex-direction:column}
@@ -584,7 +587,10 @@
         <div id="aMktChips" class="mktChips"></div>
         <div id="aMktList" class="mktCheckList"></div>
       </div>
-      <div><label>Type</label><select id="aType"><option value="">Any</option><option>Sweater</option><option>Deskloom</option><option>Nylon</option><option>Fiber</option><option>Space</option><option>Others</option></select></div>
+      <div class="mktFieldWrap"><label>Type</label>
+        <button type="button" id="aTypeToggle" class="dropToggleBtn">Any <span class="dropArrow">&#9662;</span></button>
+        <div id="aTypeList" class="mktCheckList"></div>
+      </div>
       <div><label>ATML No</label><input id="aAtml" inputmode="numeric"></div>
       <div><label>Esimsol Order no.</label><input id="aEsim" autocomplete="off"></div>
       <div><label>Part?</label><select id="aPart"><option value="">Any</option><option value="blank">(blank)</option><option value="Single">Single</option><option value="Both">Both</option></select></div>
@@ -663,7 +669,7 @@
   const FILE_NAME='lab recipe data.json';
   const FTYPES=[{description:'JSON database',accept:{'application/json':['.json']}}];
   let db={meta:{app:'YD-LAB-Costing',created:new Date().toISOString()},dyes:[],records:[]};
-  let fileHandle=null,user=null,selId=null,editId=null,formDyes=[],qText='',adv={},allMkts=[],aMktSel=[],multiDelMode=false,multiDelSel=new Set();
+  let fileHandle=null,user=null,selId=null,editId=null,formDyes=[],qText='',adv={},allMkts=[],aMktSel=[],aTypeSel=[],multiDelMode=false,multiDelSel=new Set();
   const $=id=>document.getElementById(id);
 
   function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('ydlabcosting',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
@@ -807,7 +813,7 @@
       if(has(adv.pantone)&&!low(r.pantone).includes(low(adv.pantone).trim()))continue;
       if(has(adv.count)&&!low(r.count).includes(low(adv.count).trim()))continue;
       if(has(adv.lab)&&!low(r.lab).includes(low(adv.lab).trim()))continue;
-      if(has(adv.type)&&r.type!==adv.type)continue;
+      if(Array.isArray(adv.type)&&adv.type.length&&!adv.type.includes(r.type))continue;
       if(has(adv.atml)&&!low(r.atml).includes(low(adv.atml).trim()))continue;
       if(has(adv.esim)&&!low(r.esim).includes(low(adv.esim).trim()))continue;
       if(has(adv.part)){const pv=partOf(r);const want=adv.part==='blank'?'':adv.part;if(pv!==want)continue;}
@@ -839,7 +845,7 @@
     if(has(adv.pmax))p.push('Shade% max: '+adv.pmax+'%');
     if(has(adv.cmin))p.push('Cost/Kg min: '+adv.cmin+' $');
     if(has(adv.cmax))p.push('Cost/Kg max: '+adv.cmax+' $');
-    if(has(adv.type))p.push('Type: '+adv.type);
+    if(has(adv.type))p.push('Type: '+(Array.isArray(adv.type)?adv.type.join(', '):adv.type));
     if(has(adv.atml))p.push('ATML No: '+adv.atml);
     if(has(adv.esim))p.push('Esimsol Order No: '+adv.esim);
     if(has(adv.part))p.push('Part?: '+(adv.part==='blank'?'(blank)':adv.part));
@@ -1055,6 +1061,28 @@
         renderMktChips();
       };
     });
+  }
+  function updateTypeToggleLabel(){
+    const btn=$('aTypeToggle');if(!btn)return;
+    btn.firstChild.textContent=aTypeSel.length?aTypeSel.join(', ')+' ':'Any ';
+  }
+  function renderTypeList(){
+    const list=$('aTypeList');if(!list)return;
+    const opts=TYPE_OPTIONS.filter(Boolean);
+    list.innerHTML=opts.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${aTypeSel.includes(v)?'checked':''}><span>${esc(v)}</span></label>`).join('');
+    list.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+      cb.onchange=()=>{
+        if(cb.checked){if(!aTypeSel.includes(cb.value))aTypeSel.push(cb.value);}
+        else{aTypeSel=aTypeSel.filter(x=>x!==cb.value);}
+        updateTypeToggleLabel();
+      };
+    });
+  }
+  function closeTypeList(){$('aTypeList').style.display='none';}
+  function toggleTypeList(){
+    const list=$('aTypeList');
+    if(list.style.display==='block')list.style.display='none';
+    else{renderTypeList();list.style.display='block';}
   }
   function sel(){const r=db.records.find(x=>x.id===selId);if(!r)toast('Please select a row first');return r;}
 
@@ -1430,23 +1458,33 @@
   $('qSearch').addEventListener('input',e=>{qText=e.target.value;render();});
   const AF={aFrom:'from',aTo:'to',aBy:'by',aMkt:'mkt',aBuyer:'buyer',aShade:'shade',aPantone:'pantone',aCount:'count',aLab:'lab',aPmin:'pmin',aPmax:'pmax',aCmin:'cmin',aCmax:'cmax',aType:'type',aAtml:'atml',aEsim:'esim',aPart:'part'};
   $('aMktSearch').addEventListener('input',e=>renderMktList(e.target.value));
+  $('aTypeToggle').addEventListener('click',e=>{e.stopPropagation();toggleTypeList();});
+  document.addEventListener('click',e=>{
+    if(!$('aTypeList').contains(e.target)&&e.target!==$('aTypeToggle'))closeTypeList();
+  });
+  const AF_SKIP=new Set(['aMkt','aType']);
   $('bAdv').onclick=()=>{
-    for(const k in AF){if(k==='aMkt')continue;$(k).value=adv[AF[k]]||'';}
+    for(const k in AF){if(AF_SKIP.has(k))continue;$(k).value=adv[AF[k]]||'';}
     aMktSel=Array.isArray(adv.mkt)?[...adv.mkt]:[];
     $('aMktSearch').value='';
     renderMktList('');renderMktChips();
+    aTypeSel=Array.isArray(adv.type)?[...adv.type]:[];
+    updateTypeToggleLabel();
+    closeTypeList();
     $('advOv').classList.add('show');
   };
   $('advClose').onclick=()=>$('advOv').classList.remove('show');
   $('advClear').onclick=()=>{
-    adv={};for(const k in AF){if(k==='aMkt')continue;$(k).value='';}
+    adv={};for(const k in AF){if(AF_SKIP.has(k))continue;$(k).value='';}
     aMktSel=[];$('aMktSearch').value='';renderMktList('');renderMktChips();
+    aTypeSel=[];updateTypeToggleLabel();closeTypeList();
     render();
   };
   $('advForm').addEventListener('submit',e=>{
     e.preventDefault();
-    adv={};for(const k in AF){if(k==='aMkt')continue;const v=$(k).value.trim();if(v)adv[AF[k]]=v;}
+    adv={};for(const k in AF){if(AF_SKIP.has(k))continue;const v=$(k).value.trim();if(v)adv[AF[k]]=v;}
     if(aMktSel.length)adv.mkt=[...aMktSel];
+    if(aTypeSel.length)adv.type=[...aTypeSel];
     $('advOv').classList.remove('show');render();
     toast(filtered().length+' record(s) found');
   });
@@ -2259,7 +2297,7 @@
         msgEl.textContent=messages[idx];
         msgEl.style.opacity=1;
       },400);
-    },5500);
+    },3500);
   }
 })();
 </script>
