@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
   :root{--navy:#12355b;--navy2:#0d2744;--accent:#1b7fd1;--bg:#eef2f7;--line:#d5dde8;--text:#1d2733;--danger:#c0392b;--ok:#1e8e5a}
   *{box-sizing:border-box}
@@ -442,6 +443,7 @@
   <button id="bMultiMail" title="Email all currently filtered records' cost details + a PDF report">Multiple Mail</button>
   <button id="bWhatsapp" title="Send the selected record's cost details via WhatsApp (cost must be above 0.2$)">WhatsApp</button>
   <button id="bFormat" title="Print a Lab Dip Submission Form by ATML No">Format</button>
+  <button id="bDropbox" title="Export selected Type's records to Excel, one sheet per Marketing Person">DropBox</button>
   <button id="bSelAll" style="display:none" title="Select all rows currently shown in the table">Select All</button>
   <button id="bDelSel" style="display:none" title="Delete all ticked rows">Delete</button>
   <button id="bMultiDelCancel" style="display:none" title="Exit multi-row delete mode">Cancel</button>
@@ -634,6 +636,18 @@
       <button type="submit" class="btn" title="Submit password">OK</button>
     </div>
   </form>
+</div>
+
+<div class="overlay" id="dropboxOv">
+  <div class="modal">
+    <h2>Export to Excel - Select Type</h2>
+    <p style="font-size:12px;color:#556;margin-bottom:8px">Select one or more Type. Only records with Cost/Kg &gt; 0 will be exported, grouped into sheets by Marketing Person.</p>
+    <div id="dropboxTypeList" class="mktCheckList" style="display:block;max-height:160px"></div>
+    <div class="actions" style="margin-top:12px">
+      <button type="button" class="btn sec" id="dropboxCancel">Cancel</button>
+      <button type="button" class="btn" id="dropboxOk">OK</button>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="fmtOv">
@@ -2142,6 +2156,84 @@
     if(!picked.length){toast('No matching records found');return;}
     picked.sort((a,b)=>new Date(a.at||0)-new Date(b.at||0));
     showLabdipChecklist(picked,'',buildTenCmPages);
+  };
+  function sanitizeSheetName(name){
+    let s=String(name||'Unknown').replace(/[:\\\/\?\*\[\]]/g,' ').trim();
+    if(!s)s='Unknown';
+    if(s.length>31)s=s.slice(0,31);
+    return s;
+  }
+  $('bDropbox').onclick=()=>{
+    const opts=TYPE_OPTIONS.filter(Boolean);
+    $('dropboxTypeList').innerHTML=opts.map(v=>`<label><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
+    $('dropboxOv').classList.add('show');
+  };
+  $('dropboxCancel').onclick=()=>$('dropboxOv').classList.remove('show');
+  $('dropboxOk').onclick=async()=>{
+    const selTypes=Array.from($('dropboxTypeList').querySelectorAll('input:checked')).map(c=>c.value);
+    if(!selTypes.length){toast('Please select at least one Type');return;}
+    const rows=db.records.filter(r=>selTypes.includes(r.type)&&costOf(r)>0);
+    if(!rows.length){toast('No matching records found (Cost/Kg must be greater than 0)',4000);return;}
+    const groups={};
+    rows.forEach(r=>{
+      const key=(r.mkt||'').trim()||'Unknown';
+      (groups[key]=groups[key]||[]).push(r);
+    });
+    const header=['Type','Esim. Order no.','ATML No','Date','Marketing Person','Buyer','Shade Name','Pantone Number','Yarn Count & Composition','Pretreatment','Labdip No','Part?','Shade%','Cost/Kg ($)','Remarks'];
+    const COST_COL=14;/* 1-based column index of Cost/Kg ($) */
+    const thin={style:'thin',color:{argb:'FF888888'}};
+    const borderAll={top:thin,left:thin,bottom:thin,right:thin};
+    const wb=new ExcelJS.Workbook();
+    const usedNames=new Set();
+    Object.keys(groups).sort((a,b)=>a.localeCompare(b)).forEach(mktName=>{
+      const list=[...groups[mktName]].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      let sheetName=sanitizeSheetName(mktName);
+      let finalName=sheetName,ctr=2;
+      while(usedNames.has(finalName.toLowerCase())){
+        const suffix=' ('+ctr+')';
+        finalName=sheetName.slice(0,31-suffix.length)+suffix;
+        ctr++;
+      }
+      usedNames.add(finalName.toLowerCase());
+      const ws=wb.addWorksheet(finalName);
+      const headerRow=ws.addRow(header);
+      headerRow.font={bold:true};
+      const colMax=header.map(h=>String(h).length);
+      list.forEach(r=>{
+        const rowVals=[
+          r.type||'',
+          r.esim||'',
+          r.atml||'',
+          r.date||'',
+          r.mkt||'',
+          r.buyer||'',
+          r.shade||'',
+          r.pantone||'',
+          r.count||'',
+          r.pre||'',
+          r.lab||'',
+          partOf(r),
+          pctOf(r).toFixed(2)+'%',
+          costOf(r).toFixed(3),
+          r.rem||''
+        ];
+        const row=ws.addRow(rowVals);
+        rowVals.forEach((v,ci)=>{colMax[ci]=Math.max(colMax[ci],String(v==null?'':v).length);});
+        const costCell=row.getCell(COST_COL);
+        if(costOf(r)>0.2)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF9B9B'}};
+      });
+      colMax.forEach((len,ci)=>{ws.getColumn(ci+1).width=len+2;});
+      ws.eachRow({includeEmpty:true},row=>{row.eachCell({includeEmpty:true},cell=>{cell.border=borderAll;});});
+    });
+    const buf=await wb.xlsx.writeBuffer();
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='Yarn Dyeing Lab Recipe Costing.xlsx';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    $('dropboxOv').classList.remove('show');
+    toast(`Exported ${rows.length} record(s) into ${Object.keys(groups).length} sheet(s)`,4000);
   };
   $('bFormat').onclick=()=>{
     $('fmtContent').innerHTML='';
