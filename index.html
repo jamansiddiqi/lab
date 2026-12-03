@@ -2159,6 +2159,20 @@
     picked.sort((a,b)=>new Date(a.at||0)-new Date(b.at||0));
     showLabdipChecklist(picked,'',buildTenCmPages);
   };
+  function parseDropboxDate(dateStr){
+    if(!dateStr)return null;
+    const d=new Date(dateStr);
+    if(isNaN(d.getTime()))return null;
+    return d;
+  }
+  function fmtDropboxDateLabel(dateStr){
+    const d=parseDropboxDate(dateStr);
+    if(!d)return dateStr||'';
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const dd=String(d.getUTCDate()).padStart(2,'0');
+    const yy=String(d.getUTCFullYear()).slice(-2);
+    return dd+'-'+months[d.getUTCMonth()]+'-'+yy;
+  }
   function sanitizeSheetName(name){
     let s=String(name||'Unknown').replace(/[:\\\/\?\*\[\]]/g,' ').trim();
     if(!s)s='Unknown';
@@ -2183,12 +2197,13 @@
     });
     const header=['Type','Esim. Order no.','ATML No','Date','Marketing Person','Buyer','Shade Name','Pantone Number','Yarn Count & Composition','Pretreatment','Labdip No','Part?','Shade%','Cost/Kg ($)','Remarks'];
     const COST_COL=14;/* 1-based column index of Cost/Kg ($) */
+    const DATE_COL=4;/* 1-based column index of Date */
     const thin={style:'thin',color:{argb:'FF888888'}};
     const borderAll={top:thin,left:thin,bottom:thin,right:thin};
     const wb=new ExcelJS.Workbook();
     const usedNames=new Set();
     Object.keys(groups).sort((a,b)=>a.localeCompare(b)).forEach(mktName=>{
-      const list=[...groups[mktName]].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      const list=[...groups[mktName]].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
       let sheetName=sanitizeSheetName(mktName);
       let finalName=sheetName,ctr=2;
       while(usedNames.has(finalName.toLowerCase())){
@@ -2202,11 +2217,12 @@
       headerRow.font={bold:true};
       const colMax=header.map(h=>String(h).length);
       list.forEach(r=>{
+        const dObj=parseDropboxDate(r.date);
         const rowVals=[
           r.type||'',
           r.esim||'',
           r.atml||'',
-          r.date||'',
+          dObj||'',
           r.mkt||'',
           r.buyer||'',
           r.shade||'',
@@ -2220,12 +2236,25 @@
           r.rem||''
         ];
         const row=ws.addRow(rowVals);
-        rowVals.forEach((v,ci)=>{colMax[ci]=Math.max(colMax[ci],String(v==null?'':v).length);});
+        rowVals.forEach((v,ci)=>{
+          const dispLen=(ci===DATE_COL-1)?fmtDropboxDateLabel(r.date).length:String(v==null?'':v).length;
+          colMax[ci]=Math.max(colMax[ci],dispLen);
+        });
+        if(dObj)row.getCell(DATE_COL).numFmt='dd-mmm-yy';
         const costCell=row.getCell(COST_COL);
-        if(costOf(r)>0.2)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF9B9B'}};
+        const cv=costOf(r);
+        const isBoth=partOf(r)==='Both';
+        if(isBoth){
+          if(cv>=0.5)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF0000'}};
+        }else{
+          if(cv>=0.3)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF0000'}};
+          else if(cv>=0.25)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFA500'}};
+        }
       });
       colMax.forEach((len,ci)=>{ws.getColumn(ci+1).width=len+2;});
       ws.eachRow({includeEmpty:true},row=>{row.eachCell({includeEmpty:true},cell=>{cell.border=borderAll;});});
+      ws.autoFilter={from:{row:1,column:1},to:{row:1,column:header.length}};
+      ws.views=[{showGridLines:false,zoomScale:80}];
     });
     const buf=await wb.xlsx.writeBuffer();
     const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
