@@ -445,7 +445,7 @@
   <button id="bMultiMail" title="Email all currently filtered records' cost details + a PDF report">Multiple Mail</button>
   <button id="bWhatsapp" title="Send the selected record's cost details via WhatsApp (cost must be above 0.2$)">WhatsApp</button>
   <button id="bFormat" title="Print a Lab Dip Submission Form by ATML No">Format</button>
-  <button id="bDropbox" title="Export selected Type's records to Excel, one sheet per Marketing Person">DropBox</button>
+  <button id="bDropbox" title="Export selected Type's records as Excel, a browsable Web (HTML) file, or both">DropBox</button>
   <button id="bSelAll" style="display:none" title="Select all rows currently shown in the table">Select All</button>
   <button id="bDelSel" style="display:none" title="Delete all ticked rows">Delete</button>
   <button id="bMultiDelCancel" style="display:none" title="Exit multi-row delete mode">Cancel</button>
@@ -642,12 +642,25 @@
 
 <div class="overlay" id="dropboxOv">
   <div class="modal">
-    <h2>Export to Excel - Select Type</h2>
-    <p style="font-size:12px;color:#556;margin-bottom:8px">Select one or more Type. Only records with Cost/Kg &gt; 0 will be exported, grouped into sheets by Marketing Person.</p>
+    <h2>Export - Select Type</h2>
+    <p style="font-size:12px;color:#556;margin-bottom:8px">Select one or more Type. Only records with Cost/Kg &gt; 0 will be exported, grouped by Marketing Person.</p>
     <div id="dropboxTypeList" class="mktCheckList" style="display:block;max-height:160px"></div>
     <div class="actions" style="margin-top:12px">
       <button type="button" class="btn sec" id="dropboxCancel">Cancel</button>
       <button type="button" class="btn" id="dropboxOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dropboxVerOv">
+  <div class="modal">
+    <h2>Choose Export Version</h2>
+    <p style="font-size:12px;color:#556;margin-bottom:8px">Excel Version downloads the Excel workbook. Web Version downloads the browsable HTML file. Both Version downloads both.</p>
+    <div class="actions" style="margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn sec" id="dropboxVerCancel">Cancel</button>
+      <button type="button" class="btn" id="dropboxVerExcel">Excel Version</button>
+      <button type="button" class="btn" id="dropboxVerWeb">Web Version</button>
+      <button type="button" class="btn" id="dropboxVerBoth">Both Version</button>
     </div>
   </div>
 </div>
@@ -2179,31 +2192,171 @@
     if(s.length>31)s=s.slice(0,31);
     return s;
   }
+  const DROPBOX_HEADER=['Type','Esim. Order no.','ATML No','Date','Marketing Person','Buyer','Shade Name','Pantone Number','Yarn Count & Composition','Pretreatment','Labdip No','Part?','Shade%','Cost/Kg ($)','Remarks'];
+  function dropboxCostClass(r){
+    const cv=costOf(r);
+    const isBoth=partOf(r)==='Both';
+    if(isBoth)return cv>=0.5?'red':'';
+    if(cv>=0.3)return 'red';
+    if(cv>=0.25)return 'orange';
+    return '';
+  }
+  function computeDashboardStats(sortedKeys,groupLists){
+    const allExportedRows=sortedKeys.reduce((acc,k)=>acc.concat(groupLists[k]),[]);
+    const dashTotalRecords=allExportedRows.length;
+    const dashRedCount=allExportedRows.filter(r=>dropboxCostClass(r)==='red').length;
+    const dashOrangeCount=allExportedRows.filter(r=>dropboxCostClass(r)==='orange').length;
+    const dashBelow02Count=allExportedRows.filter(r=>costOf(r)<0.2).length;
+    const dash02to025Count=allExportedRows.filter(r=>partOf(r)!=='Both'&&costOf(r)>=0.2&&costOf(r)<0.25).length;
+    const dash025to03Count=allExportedRows.filter(r=>partOf(r)!=='Both'&&costOf(r)>=0.25&&costOf(r)<0.3).length;
+    const dashMktBreak=sortedKeys.map(k=>({name:k,count:groupLists[k].length,cost:groupLists[k].reduce((s,r)=>s+costOf(r),0)}));
+    const dashTypeMap={};
+    allExportedRows.forEach(r=>{
+      const tkey=r.type||'(blank)';
+      if(!dashTypeMap[tkey])dashTypeMap[tkey]={name:tkey,count:0,cost:0};
+      dashTypeMap[tkey].count++;dashTypeMap[tkey].cost+=costOf(r);
+    });
+    const dashTypeBreak=Object.values(dashTypeMap).sort((a,b)=>b.count-a.count);
+    const dashMktRiskBreak=sortedKeys.map(k=>{
+      const list=groupLists[k];
+      const normal=list.filter(r=>dropboxCostClass(r)==='').length;
+      const orange=list.filter(r=>dropboxCostClass(r)==='orange').length;
+      const red=list.filter(r=>dropboxCostClass(r)==='red').length;
+      return {name:k,normal,orange,red,total:list.length};
+    });
+    const dashMktRedBreak=sortedKeys.map(k=>({name:k,count:groupLists[k].filter(r=>dropboxCostClass(r)==='red').length,total:groupLists[k].length}));
+    const dashMktOrangeBreak=sortedKeys.map(k=>({name:k,count:groupLists[k].filter(r=>dropboxCostClass(r)==='orange').length,total:groupLists[k].length}));
+    return {dashTotalRecords,dashRedCount,dashOrangeCount,dashBelow02Count,dash02to025Count,dash025to03Count,dashMktBreak,dashTypeBreak,dashMktRiskBreak,dashMktRedBreak,dashMktOrangeBreak};
+  }
+  let pendingDropbox=null;
   $('bDropbox').onclick=()=>{
     const opts=TYPE_OPTIONS.filter(Boolean);
     $('dropboxTypeList').innerHTML=opts.map(v=>`<label><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
     $('dropboxOv').classList.add('show');
   };
   $('dropboxCancel').onclick=()=>$('dropboxOv').classList.remove('show');
-  $('dropboxOk').onclick=async()=>{
-    const selTypes=Array.from($('dropboxTypeList').querySelectorAll('input:checked')).map(c=>c.value);
-    if(!selTypes.length){toast('Please select at least one Type');return;}
-    const rows=db.records.filter(r=>selTypes.includes(r.type)&&costOf(r)>0);
-    if(!rows.length){toast('No matching records found (Cost/Kg must be greater than 0)',4000);return;}
-    const groups={};
-    rows.forEach(r=>{
-      const key=(r.mkt||'').trim()||'Unknown';
-      (groups[key]=groups[key]||[]).push(r);
+  $('dropboxVerCancel').onclick=()=>{pendingDropbox=null;$('dropboxVerOv').classList.remove('show');};
+  async function runDropboxExport(mode){
+    if(!pendingDropbox)return;
+    const {sortedKeys,groupLists,rows}=pendingDropbox;
+    if(mode==='excel'||mode==='both'){
+      await buildDropboxExcel(sortedKeys,groupLists);
+    }
+    if(mode==='html'||mode==='both'){
+      const htmlStr=buildDropboxHtml(sortedKeys,groupLists);
+      const blob=new Blob([htmlStr],{type:'text/html'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download='Yarn Dyeing Lab Recipe Costing (Web Version).html';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+    $('dropboxVerOv').classList.remove('show');
+    toast(`Exported ${rows.length} record(s) into ${sortedKeys.length} sheet(s)`,4000);
+    pendingDropbox=null;
+  }
+  $('dropboxVerExcel').onclick=()=>runDropboxExport('excel');
+  $('dropboxVerWeb').onclick=()=>runDropboxExport('html');
+  $('dropboxVerBoth').onclick=()=>runDropboxExport('both');
+  function buildDashboardSheet(wb,sortedKeys,groupLists,mktSheetNames){
+    const stats=computeDashboardStats(sortedKeys,groupLists);
+    mktSheetNames=mktSheetNames||{};
+    function internalLink(mktName){
+      const sheetName=mktSheetNames[mktName];
+      if(!sheetName)return null;
+      return "#'"+sheetName.replace(/'/g,"''")+"'!A1";
+    }
+    const ws=wb.addWorksheet('Dashboard');
+    ws.views=[{showGridLines:false,zoomScale:90}];
+    const titleFill={type:'pattern',pattern:'solid',fgColor:{argb:'FF3072CC'}};
+    const sectionFill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFCD5B4'}};
+    const thinB={style:'thin',color:{argb:'FF888888'}};
+    const cellBorder={top:thinB,left:thinB,bottom:thinB,right:thinB};
+    const OFF=1;/* column A (1) kept blank as a left margin; real content starts at column B */
+    ws.getColumn(1).width=3;
+    let r=1;
+    ws.mergeCells(r,1+OFF,r,7+OFF);
+    const titleCell=ws.getCell(r,1+OFF);
+    titleCell.value='Yarn Dyeing Lab Recipe Costing - ATML  |  Dashboard';
+    titleCell.font={bold:true,size:14,color:{argb:'FFFFFFFF'}};
+    titleCell.fill=titleFill;
+    titleCell.alignment={vertical:'middle',horizontal:'left'};
+    titleCell.border=cellBorder;
+    ws.getRow(r).height=24;
+    r+=2;
+    const kpis=[
+      {label:'Total LABDIP',val:stats.dashTotalRecords,fill:null,font:null},
+      {label:'Marketing Persons',val:sortedKeys.length,fill:null,font:null},
+      {label:'Red Alert',val:stats.dashRedCount,fill:'FFFF0000',font:'FFFFFFFF'},
+      {label:'Orange Watch',val:stats.dashOrangeCount,fill:'FFFFA500',font:null},
+      {label:'Below 0.2',val:stats.dashBelow02Count,fill:null,font:null},
+      {label:'0.2 - 0.25 (Single)',val:stats.dash02to025Count,fill:null,font:null},
+      {label:'0.25 - 0.3 (Single)',val:stats.dash025to03Count,fill:null,font:null}
+    ];
+    const kpiLabelRow=r,kpiValRow=r+1;
+    kpis.forEach((k,i)=>{
+      const col=i+1+OFF;
+      const lc=ws.getCell(kpiLabelRow,col);
+      lc.value=k.label;lc.font={bold:true,size:9};lc.alignment={horizontal:'center',wrapText:true,vertical:'middle'};lc.border=cellBorder;
+      const vc=ws.getCell(kpiValRow,col);
+      vc.value=k.val;
+      vc.font={bold:true,size:16,color:k.font?{argb:k.font}:undefined};
+      vc.alignment={horizontal:'center'};
+      vc.border=cellBorder;
+      if(k.fill)vc.fill={type:'pattern',pattern:'solid',fgColor:{argb:k.fill}};
     });
-    const header=['Type','Esim. Order no.','ATML No','Date','Marketing Person','Buyer','Shade Name','Pantone Number','Yarn Count & Composition','Pretreatment','Labdip No','Part?','Shade%','Cost/Kg ($)','Remarks'];
-    const COST_COL=14;/* 1-based column index of Cost/Kg ($) */
-    const DATE_COL=4;/* 1-based column index of Date */
-    const thin={style:'thin',color:{argb:'FF888888'}};
-    const borderAll={top:thin,left:thin,bottom:thin,right:thin};
-    const wb=new ExcelJS.Workbook();
+    ws.getRow(kpiLabelRow).height=26;
+    ws.getRow(kpiValRow).height=22;
+    ws.getColumn(1+OFF).width=20;
+    for(let c=2;c<=7;c++)ws.getColumn(c+OFF).width=15;
+    r=kpiValRow+2;
+    function section(title,headers,rows,barCol,barColorArgb,linkNames){
+      ws.mergeCells(r,1+OFF,r,headers.length+OFF);
+      const tc=ws.getCell(r,1+OFF);tc.value=title;tc.font={bold:true,size:12};tc.fill=sectionFill;tc.border=cellBorder;
+      r++;
+      const headerRow=r;
+      headers.forEach((h,i)=>{const c=ws.getCell(headerRow,i+1+OFF);c.value=h;c.font={bold:true};c.border=cellBorder;});
+      r++;
+      const startData=r;
+      rows.forEach(rowArr=>{
+        rowArr.forEach((v,i)=>{
+          const c=ws.getCell(r,i+1+OFF);
+          if(i===0&&linkNames){
+            const link=internalLink(v);
+            if(link){c.value={text:String(v),hyperlink:link,tooltip:'Go to '+v+'’s sheet'};c.font={color:{argb:'FF0563C1'},underline:true};}
+            else c.value=v;
+          }else{
+            c.value=v;
+          }
+          c.border=cellBorder;
+        });
+        r++;
+      });
+      const endData=r-1;
+      if(barCol&&endData>=startData){
+        const colLetter=String.fromCharCode(64+barCol+OFF);
+        ws.addConditionalFormatting({
+          ref:colLetter+startData+':'+colLetter+endData,
+          rules:[{type:'dataBar',cfvo:[{type:'min'},{type:'max'}],color:{argb:barColorArgb||'FF3072CC'}}]
+        });
+      }
+      r+=2;
+    }
+    section('Records by Marketing Person',['Marketing Person','LabDip Count','% of Total'],
+      stats.dashMktBreak.map(i=>[i.name,i.count,((i.count/(stats.dashTotalRecords||1))*100).toFixed(1)+'%']),2,null,true);
+    section('Records by Type',['Type','LabDip Count'],
+      stats.dashTypeBreak.map(i=>[i.name,i.count]),2);
+    section('Cost Risk by Marketing Person',['Marketing Person','Normal','Orange','Red','Total'],
+      stats.dashMktRiskBreak.map(i=>[i.name,i.normal,i.orange,i.red,i.total]),null,null,true);
+    section('Red Cost Analysis by Marketing Person',['Marketing Person','Red Count','% of Own Total'],
+      stats.dashMktRedBreak.map(i=>[i.name,i.count,((i.count/(i.total||1))*100).toFixed(1)+'%']),2,'FFFF0000',true);
+    section('Orange Cost Analysis by Marketing Person',['Marketing Person','Orange Count','% of Own Total'],
+      stats.dashMktOrangeBreak.map(i=>[i.name,i.count,((i.count/(i.total||1))*100).toFixed(1)+'%']),2,'FFFFA500',true);
+  }
+  function computeMktSheetNames(sortedKeys){
     const usedNames=new Set();
-    Object.keys(groups).sort((a,b)=>a.localeCompare(b)).forEach(mktName=>{
-      const list=[...groups[mktName]].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    const map={};
+    sortedKeys.forEach(mktName=>{
       let sheetName=sanitizeSheetName(mktName);
       let finalName=sheetName,ctr=2;
       while(usedNames.has(finalName.toLowerCase())){
@@ -2212,6 +2365,22 @@
         ctr++;
       }
       usedNames.add(finalName.toLowerCase());
+      map[mktName]=finalName;
+    });
+    return map;
+  }
+  async function buildDropboxExcel(sortedKeys,groupLists){
+    const header=DROPBOX_HEADER;
+    const COST_COL=14;/* 1-based column index of Cost/Kg ($) */
+    const DATE_COL=4;/* 1-based column index of Date */
+    const thin={style:'thin',color:{argb:'FF888888'}};
+    const borderAll={top:thin,left:thin,bottom:thin,right:thin};
+    const wb=new ExcelJS.Workbook();
+    const mktSheetNames=computeMktSheetNames(sortedKeys);
+    buildDashboardSheet(wb,sortedKeys,groupLists,mktSheetNames);
+    sortedKeys.forEach(mktName=>{
+      const list=groupLists[mktName];
+      const finalName=mktSheetNames[mktName];
       const ws=wb.addWorksheet(finalName);
       const headerRow=ws.addRow(header);
       headerRow.font={bold:true};
@@ -2243,14 +2412,9 @@
         });
         if(dObj)row.getCell(DATE_COL).numFmt='dd-mmm-yy';
         const costCell=row.getCell(COST_COL);
-        const cv=costOf(r);
-        const isBoth=partOf(r)==='Both';
-        if(isBoth){
-          if(cv>=0.5)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF0000'}};
-        }else{
-          if(cv>=0.3)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF0000'}};
-          else if(cv>=0.25)costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFA500'}};
-        }
+        const cls=dropboxCostClass(r);
+        if(cls==='red')costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFF0000'}};
+        else if(cls==='orange')costCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFA500'}};
       });
       colMax.forEach((len,ci)=>{ws.getColumn(ci+1).width=len+2;});
       ws.eachRow({includeEmpty:true},row=>{row.eachCell({includeEmpty:true},cell=>{cell.border=borderAll;});});
@@ -2265,8 +2429,430 @@
     a.href=url;a.download='Yarn Dyeing Lab Recipe Costing.xlsx';
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  function buildDropboxHtml(sortedKeys,groupLists){
+    const header=DROPBOX_HEADER;
+    const COST_CI=13;/* 0-based index of Cost/Kg ($) in header */
+    const stats=computeDashboardStats(sortedKeys,groupLists);
+    const {dashTotalRecords,dashRedCount,dashOrangeCount,dashBelow02Count,dash02to025Count,dash025to03Count,dashMktBreak,dashTypeBreak,dashMktRiskBreak,dashMktRedBreak,dashMktOrangeBreak}=stats;
+    function buildBars(items,showCost,colorClass,pctMode){
+      const maxCount=Math.max.apply(null,items.map(i=>i.count).concat([1]));
+      return items.map(i=>{
+        let valText=showCost?(i.count+' LabDip &middot; $'+i.cost.toFixed(2)):(i.count+' LabDip');
+        const pctBase=pctMode==='own'?(i.total||0):(typeof pctMode==='number'?pctMode:0);
+        if(pctBase)valText+=' ('+(i.count/pctBase*100).toFixed(1)+'%)';
+        return `<div class="barRow"><div class="barLabel" title="${esc(i.name)}">${esc(i.name)}</div><div class="barTrack"><div class="barFill${colorClass?(' '+colorClass):''}" style="width:${(i.count/maxCount*100).toFixed(1)}%"></div></div><div class="barVal">${valText}</div></div>`;
+      }).join('');
+    }
+    function buildRiskBars(items){
+      return items.map(i=>{
+        const tot=i.total||1;
+        const nPct=(i.normal/tot*100).toFixed(1),oPct=(i.orange/tot*100).toFixed(1),rPct=(i.red/tot*100).toFixed(1);
+        return `<div class="barRow"><div class="barLabel" title="${esc(i.name)}">${esc(i.name)}</div><div class="stackTrack"><div class="stackSeg segNormal" style="width:${nPct}%"></div><div class="stackSeg segOrange" style="width:${oPct}%"></div><div class="stackSeg segRed" style="width:${rPct}%"></div></div><div class="barVal">${i.normal}N / ${i.orange}O / ${i.red}R</div></div>`;
+      }).join('');
+    }
+    const dashMktBarsHtml=buildBars(dashMktBreak,false,null,dashTotalRecords);
+    const dashTypeBarsHtml=buildBars(dashTypeBreak,false);
+    const dashMktRiskBarsHtml=buildRiskBars(dashMktRiskBreak);
+    const dashMktRedBarsHtml=buildBars(dashMktRedBreak,false,'barRed','own');
+    const dashMktOrangeBarsHtml=buildBars(dashMktOrangeBreak,false,'barOrange','own');
+    const dashboardHtml=`<div class="dashboard active" id="dashboardPanel">
+      <div class="kpiGrid">
+        <div class="kpiCard"><div class="kpiVal">${dashTotalRecords}</div><div class="kpiLabel">Total LABDIP</div></div>
+        <div class="kpiCard"><div class="kpiVal">${sortedKeys.length}</div><div class="kpiLabel">Marketing Persons</div></div>
+        <div class="kpiCard kpiRed"><div class="kpiVal">${dashRedCount}</div><div class="kpiLabel">Red Alert</div></div>
+        <div class="kpiCard kpiOrange"><div class="kpiVal">${dashOrangeCount}</div><div class="kpiLabel">Orange Watch</div></div>
+        <div class="kpiCard kpiRed"><div class="kpiVal">${dashBelow02Count}</div><div class="kpiLabel">Below 0.2</div></div>
+        <div class="kpiCard kpiOrange"><div class="kpiVal">${dash02to025Count}</div><div class="kpiLabel">0.2 - 0.25 (Single)</div></div>
+        <div class="kpiCard kpiOrange"><div class="kpiVal">${dash025to03Count}</div><div class="kpiLabel">0.25 - 0.3 (Single)</div></div>
+      </div>
+      <div class="dashRow dashRow3">
+        <div class="dashPanel"><h3>Records by Marketing Person</h3>${dashMktBarsHtml}</div>
+        <div class="dashPanel"><h3>Records by Type</h3>${dashTypeBarsHtml}</div>
+        <div class="dashPanel"><h3>Cost Risk by Marketing Person</h3><div class="stackLegend"><span class="legDot legNormal"></span>Normal<span class="legDot legOrange"></span>Orange<span class="legDot legRed"></span>Red</div>${dashMktRiskBarsHtml}</div>
+      </div>
+      <div class="dashRow dashRow2">
+        <div class="dashPanel"><h3>Red Cost Analysis by Marketing Person</h3>${dashMktRedBarsHtml}</div>
+        <div class="dashPanel"><h3>Orange Cost Analysis by Marketing Person</h3>${dashMktOrangeBarsHtml}</div>
+      </div>
+    </div>`;
+    const menuItems=sortedKeys.map((k,i)=>`<li data-idx="${i}">${esc(k)} <span class="cnt">${groupLists[k].length}</span></li>`).join('');
+    const tables=sortedKeys.map((k,i)=>{
+      const rowsHtml=groupLists[k].map((r,ri)=>{
+        const cls=dropboxCostClass(r);
+        const vals=[
+          esc(r.type||''),
+          esc(r.esim||''),
+          esc(r.atml||''),
+          esc(fmtDropboxDateLabel(r.date)),
+          esc(r.mkt||''),
+          esc(r.buyer||''),
+          esc(r.shade||''),
+          esc(r.pantone||''),
+          esc(r.count||''),
+          esc(r.pre||''),
+          esc(r.lab||''),
+          esc(partOf(r)),
+          pctOf(r).toFixed(2)+'%',
+          costOf(r).toFixed(3),
+          esc(r.rem||'')
+        ];
+        const sortVals=[
+          (r.type||'').toLowerCase(),
+          (r.esim||'').toLowerCase(),
+          (r.atml||'').toLowerCase(),
+          r.date||'',
+          (r.mkt||'').toLowerCase(),
+          (r.buyer||'').toLowerCase(),
+          (r.shade||'').toLowerCase(),
+          (r.pantone||'').toLowerCase(),
+          (r.count||'').toLowerCase(),
+          (r.pre||'').toLowerCase(),
+          (r.lab||'').toLowerCase(),
+          partOf(r).toLowerCase(),
+          pctOf(r),
+          costOf(r),
+          (r.rem||'').toLowerCase()
+        ];
+        const tds=vals.map((v,ci)=>{
+          const clsAttr=(ci===COST_CI&&cls)?` class="cost-${cls}"`:'';
+          return `<td data-ci="${ci}" data-sort="${esc(String(sortVals[ci]))}"${clsAttr}>${v}</td>`;
+        }).join('');
+        return `<tr><td class="slCell">${ri+1}</td>${tds}</tr>`;
+      }).join('');
+      const headHtml=`<th class="slHeader">SL</th>`+header.map((h,ci)=>`<th data-ci="${ci}">${esc(h)}<button type="button" class="filterBtn" data-ci="${ci}">&#9662;</button><div class="filterPanel"></div></th>`).join('');
+      return `<table class="sheetTable" id="tbl-${i}"><thead><tr>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }).join('');
+    return `<!doctype html>
+<html><head><meta charset="utf-8"><title>Yarn Dyeing Lab Recipe Costing - ATML</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#1f2a37}
+.page{display:flex;flex-direction:column;height:100vh}
+header{background:#3072cc;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+header h1{font-size:18px;margin:0;font-weight:700}
+.bodyRow{display:flex;flex:1;min-height:0}
+.sidebar{width:230px;background:#3072cc;color:#fff;flex-shrink:0;overflow-y:auto}
+.sidebar.hidden{display:none}
+.sidebar h3{padding:14px 14px 8px;margin:0;font-size:12px;letter-spacing:.5px;color:#dce8fb;text-transform:uppercase}
+.sidebar ul{list-style:none;margin:0;padding:0}
+.sidebar li{padding:10px 16px;cursor:pointer;font-size:13px;border-left:3px solid transparent;display:flex;justify-content:space-between}
+.sidebar li .cnt{color:#cfe0f7;font-size:11px}
+.sidebar li:hover{background:#255aa0}
+.sidebar li.active{background:#255aa0;border-left-color:#fcd5b4;font-weight:700}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.toggleBtn{background:#255aa0;border:none;color:#fff;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:12px}
+.toggleBtn:hover{background:#1c4679}
+.content{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px 16px;min-height:0}
+.content.noScroll{overflow-y:hidden}
+table{border-collapse:collapse;width:100%;table-layout:auto;font-size:12px;background:#fff}
+th,td{border:1px solid #c9ccd1;padding:5px 8px;text-align:left;white-space:normal;word-break:break-word}
+th{background:#FCD5B4;font-weight:700;position:sticky;top:0;z-index:2}
+th.slHeader,td.slCell{width:40px;text-align:center}
+th[draggable=true]{cursor:grab}
+th.dragOver{outline:2px dashed #3072cc}
+.filterBtn{background:none;border:none;color:#333;cursor:pointer;font-size:10px;margin-left:4px;padding:0 2px}
+.filterBtn:hover{color:#000}
+.filterPanel{position:absolute;top:100%;left:0;background:#fff;color:#1f2a37;border:1px solid #ccc;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:50;min-width:190px;display:none;font-weight:400;padding:6px}
+.filterPanel.show{display:block}
+.fpSortRow{display:flex;flex-direction:column}
+.fpSortBtn{background:#fff;border:none;text-align:left;padding:6px 8px;font-size:12px;cursor:pointer;border-radius:3px}
+.fpSortBtn:hover{background:#f0f4fa}
+.fpSep{border-top:1px solid #eee;margin:4px 0}
+.fpOperator{width:100%;padding:4px 6px;font-size:12px;margin-bottom:6px;border:1px solid #ccc;border-radius:3px}
+.fpFilterInput{width:100%;padding:4px 6px;font-size:12px;border:1px solid #ccc;border-radius:3px}
+td.cost-red{background:#ff0000;color:#fff;font-weight:700}
+td.cost-orange{background:#ffa500;font-weight:700}
+.sheetTable{display:none}
+.sheetTable.active{display:table}
+.colResizer{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;user-select:none;z-index:3}
+.colResizer:hover,.colResizer.colResizing{background:rgba(0,0,0,.18)}
+footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-size:12px;flex-shrink:0}
+.footerTagline{font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#fff}
+.sidebar .menuSection{padding:14px 14px 8px;margin:0;font-size:12px;letter-spacing:.5px;color:#dce8fb;text-transform:uppercase}
+.dashboard{display:none;padding:16px 0}
+.dashboard.active{display:block}
+.kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
+.kpiCard{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.1);padding:16px;text-align:center;border-top:4px solid #3072cc}
+.kpiCard.kpiRed{border-top-color:#ff0000}
+.kpiCard.kpiOrange{border-top-color:#ffa500}
+.kpiVal{font-size:24px;font-weight:700;color:#1f2a37}
+.kpiLabel{font-size:11px;color:#667;margin-top:4px;text-transform:uppercase;letter-spacing:.3px}
+.dashRow{display:flex;gap:20px;flex-wrap:nowrap;margin-bottom:20px}
+.dashRow:last-child{margin-bottom:0}
+.dashPanel{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.1);padding:16px;min-width:0}
+.dashRow3 .dashPanel{flex:0 0 calc((100% - 40px)/3)}
+.dashRow2 .dashPanel{flex:0 0 calc((100% - 20px)/2)}
+.dashPanel h3{margin:0 0 14px;font-size:14px;color:#1f2a37;border-bottom:2px solid #FCD5B4;padding-bottom:8px}
+.barRow{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px}
+.barLabel{width:110px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barTrack{flex:1;background:#eef1f6;border-radius:4px;height:14px;overflow:hidden}
+.barFill{background:#3072cc;height:100%;border-radius:4px}
+.barFill.barRed{background:#ff0000}
+.barFill.barOrange{background:#ffa500}
+.barVal{width:120px;flex-shrink:0;text-align:right;color:#556;white-space:nowrap}
+.stackTrack{flex:1;background:#eef1f6;border-radius:4px;height:14px;overflow:hidden;display:flex}
+.stackSeg{height:100%}
+.segNormal{background:#8fb3e8}
+.segOrange{background:#ffa500}
+.segRed{background:#ff0000}
+.stackLegend{display:flex;gap:14px;font-size:11px;color:#556;margin-bottom:12px}
+.legDot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.legNormal{background:#8fb3e8}
+.legOrange{background:#ffa500}
+.legRed{background:#ff0000}
+</style>
+</head>
+<body>
+<div class="page">
+<header><button class="toggleBtn" id="toggleBtn">&#9776; Menu</button><h1>Yarn Dyeing Lab Recipe Costing - ATML</h1></header>
+<div class="bodyRow">
+<div class="sidebar" id="sidebar">
+<ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li></ul>
+<h3>Marketing Person</h3><ul id="menuList">${menuItems}</ul></div>
+<div class="main">
+<div class="content noScroll" id="mainContent">${dashboardHtml}${tables}</div>
+<footer><div class="footerTagline">Better Quality, Lower Cost, Higher Productivity.</div></footer>
+</div>
+</div>
+</div>
+<script>
+var menuLis=document.querySelectorAll('#topMenu li, #menuList li');
+var sheetTables=document.querySelectorAll('.sheetTable');
+var dashboardPanel=document.getElementById('dashboardPanel');
+function ensureColumnsReady(table){
+  ensureFixedWidths(table);
+  makeResizable(table);
+}
+function ensureFixedWidths(table){
+  if(table.dataset.measured)return;
+  var ths=table.querySelectorAll('thead th');
+  var widths=Array.from(ths).map(function(th){return th.getBoundingClientRect().width;});
+  table.style.tableLayout='fixed';
+  ths.forEach(function(th,i){th.style.width=widths[i]+'px';});
+  table.dataset.measured='1';
+}
+function makeResizable(table){
+  table.querySelectorAll('thead th').forEach(function(th){
+    if(th.querySelector('.colResizer'))return;
+    var r=document.createElement('span');
+    r.className='colResizer';
+    r.draggable=false;
+    th.appendChild(r);
+    r.addEventListener('mousedown',function(e){
+      e.preventDefault();e.stopPropagation();
+      var startX=e.pageX,startW=th.offsetWidth;
+      r.classList.add('colResizing');
+      var onMove=function(ev){th.style.width=Math.max(28,startW+(ev.pageX-startX))+'px';};
+      var onUp=function(){document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp);r.classList.remove('colResizing');};
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onUp);
+    });
+  });
+}
+menuLis.forEach(function(li){
+  li.addEventListener('click',function(){
+    menuLis.forEach(function(x){x.classList.remove('active');});
+    li.classList.add('active');
+    if(li.dataset.idx==='dashboard'){
+      sheetTables.forEach(function(t){t.classList.remove('active');});
+      dashboardPanel.classList.add('active');
+      document.getElementById('mainContent').classList.add('noScroll');
+    }else{
+      dashboardPanel.classList.remove('active');
+      sheetTables.forEach(function(t){t.classList.remove('active');});
+      var tbl=document.getElementById('tbl-'+li.dataset.idx);
+      tbl.classList.add('active');
+      ensureColumnsReady(tbl);
+      document.getElementById('mainContent').classList.remove('noScroll');
+    }
+  });
+});
+document.getElementById('toggleBtn').addEventListener('click',function(){
+  document.getElementById('sidebar').classList.toggle('hidden');
+});
+
+/* column drag-reorder (applies to every sheet) */
+var NUM_COLS=${header.length};
+var colOrder=[];
+for(var _i=0;_i<NUM_COLS;_i++)colOrder.push(_i);
+function reorderRowCells(tr){
+  colOrder.forEach(function(ci){
+    var cell=tr.querySelector(':scope > [data-ci="'+ci+'"]');
+    if(cell)tr.appendChild(cell);
+  });
+}
+function applyColumnOrder(){
+  sheetTables.forEach(function(table){
+    var theadTr=table.querySelector('thead tr');
+    if(theadTr)reorderRowCells(theadTr);
+    table.querySelectorAll('tbody tr').forEach(reorderRowCells);
+  });
+}
+var dragSrcCi=null;
+document.querySelectorAll('th[data-ci]').forEach(function(th){
+  th.setAttribute('draggable','true');
+  th.addEventListener('dragstart',function(e){
+    dragSrcCi=parseInt(th.dataset.ci,10);
+    try{e.dataTransfer.effectAllowed='move';}catch(err){}
+  });
+  th.addEventListener('dragover',function(e){e.preventDefault();th.classList.add('dragOver');});
+  th.addEventListener('dragleave',function(){th.classList.remove('dragOver');});
+  th.addEventListener('drop',function(e){
+    e.preventDefault();
+    th.classList.remove('dragOver');
+    var targetCi=parseInt(th.dataset.ci,10);
+    if(dragSrcCi===null||targetCi===dragSrcCi)return;
+    var fromIdx=colOrder.indexOf(dragSrcCi);
+    var toIdx=colOrder.indexOf(targetCi);
+    colOrder.splice(fromIdx,1);
+    colOrder.splice(toIdx,0,dragSrcCi);
+    applyColumnOrder();
+    dragSrcCi=null;
+  });
+  th.addEventListener('dragend',function(){th.classList.remove('dragOver');});
+});
+
+/* per-column filter dropdown (Excel-style), scoped per sheet */
+var filterState={};
+function getCellVal(tr,ci){
+  var td=tr.querySelector(':scope > [data-ci="'+ci+'"]');
+  return td?td.textContent.trim():'';
+}
+function renumberSL(table){
+  var i=1;
+  table.querySelectorAll('tbody tr').forEach(function(tr){
+    if(tr.style.display!=='none'){
+      var sl=tr.querySelector(':scope > .slCell');
+      if(sl)sl.textContent=i++;
+    }
+  });
+}
+function getSortVal(tr,ci){
+  var td=tr.querySelector(':scope > [data-ci="'+ci+'"]');
+  return td?td.dataset.sort:'';
+}
+function applyFilters(table){
+  var state=filterState[table.id]||{};
+  table.querySelectorAll('tbody tr').forEach(function(tr){
+    var visible=true;
+    Object.keys(state).forEach(function(ci){
+      var f=state[ci];
+      if(!f||!f.q)return;
+      var match;
+      if(f.op==='gt'||f.op==='lt'){
+        var sv=parseFloat(getSortVal(tr,ci));
+        var qv=parseFloat(f.q);
+        if(isNaN(sv)||isNaN(qv))match=false;
+        else match=(f.op==='gt')?(sv>qv):(sv<qv);
+      }else{
+        var val=getCellVal(tr,ci).toLowerCase();
+        var q=f.q.toLowerCase();
+        switch(f.op){
+          case 'equals': match=(val===q); break;
+          case 'startsWith': match=(val.indexOf(q)===0); break;
+          case 'endsWith': match=(val.slice(-q.length)===q); break;
+          case 'notContains': match=(val.indexOf(q)===-1); break;
+          default: match=(val.indexOf(q)!==-1);
+        }
+      }
+      if(!match)visible=false;
+    });
+    tr.style.display=visible?'':'none';
+  });
+  renumberSL(table);
+}
+function closeAllFilterPanels(except){
+  document.querySelectorAll('.filterPanel.show').forEach(function(p){if(p!==except)p.classList.remove('show');});
+}
+function sortTableByColumn(table,ci,dir){
+  var tbody=table.querySelector('tbody');
+  var rows=Array.from(tbody.querySelectorAll('tr'));
+  function getSort(tr){
+    var td=tr.querySelector(':scope > [data-ci="'+ci+'"]');
+    return td?td.dataset.sort:'';
+  }
+  var isNumeric=rows.every(function(tr){var v=getSort(tr);return v===''||/^-?\d+(\.\d+)?$/.test(v);});
+  rows.sort(function(a,b){
+    var va=getSort(a),vb=getSort(b),cmp;
+    if(isNumeric)cmp=(parseFloat(va)||0)-(parseFloat(vb)||0);
+    else cmp=va.localeCompare(vb);
+    return dir==='asc'?cmp:-cmp;
+  });
+  rows.forEach(function(tr){tbody.appendChild(tr);});
+  renumberSL(table);
+}
+document.querySelectorAll('.filterBtn').forEach(function(btn){
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var th=btn.closest('th');
+    var ci=th.dataset.ci;
+    var table=th.closest('table');
+    var panel=th.querySelector('.filterPanel');
+    var willOpen=!panel.classList.contains('show');
+    closeAllFilterPanels(willOpen?panel:null);
+    if(!willOpen)return;
+    var state=filterState[table.id]=filterState[table.id]||{};
+    var cur=state[ci]||{op:'contains',q:''};
+    panel.innerHTML='';
+    var sortRow=document.createElement('div');sortRow.className='fpSortRow';
+    var ascBtn=document.createElement('button');ascBtn.type='button';ascBtn.className='fpSortBtn';ascBtn.dataset.dir='asc';ascBtn.innerHTML='&#9650; Sort Small&nbsp;&rarr;&nbsp;Large';
+    var descBtn=document.createElement('button');descBtn.type='button';descBtn.className='fpSortBtn';descBtn.dataset.dir='desc';descBtn.innerHTML='&#9660; Sort Large&nbsp;&rarr;&nbsp;Small';
+    sortRow.appendChild(ascBtn);sortRow.appendChild(descBtn);
+    panel.appendChild(sortRow);
+    var sep=document.createElement('div');sep.className='fpSep';panel.appendChild(sep);
+    var opSel=document.createElement('select');opSel.className='fpOperator';
+    [['contains','Contains'],['equals','Equals'],['startsWith','Starts with'],['endsWith','Ends with'],['notContains','Does not contain'],['gt','Greater than'],['lt','Less than']].forEach(function(o){
+      var opt=document.createElement('option');opt.value=o[0];opt.textContent=o[1];
+      if(o[0]===cur.op)opt.selected=true;
+      opSel.appendChild(opt);
+    });
+    panel.appendChild(opSel);
+    var input=document.createElement('input');input.type='text';input.className='fpFilterInput';input.placeholder='Filter...';input.value=cur.q;
+    panel.appendChild(input);
+    function doFilter(){
+      var q=input.value.trim();
+      if(!q)delete state[ci];
+      else state[ci]={op:opSel.value,q:q};
+      applyFilters(table);
+    }
+    opSel.addEventListener('change',doFilter);
+    input.addEventListener('input',doFilter);
+    ascBtn.addEventListener('click',function(){sortTableByColumn(table,ci,'asc');panel.classList.remove('show');});
+    descBtn.addEventListener('click',function(){sortTableByColumn(table,ci,'desc');panel.classList.remove('show');});
+    panel.style.left='0';panel.style.right='auto';
+    panel.classList.add('show');
+    var prect=panel.getBoundingClientRect();
+    if(prect.right>window.innerWidth){
+      panel.style.left='auto';panel.style.right='0';
+    }
+    input.focus();
+  });
+});
+document.addEventListener('click',function(e){
+  if(e.target.closest('.filterPanel'))return;
+  closeAllFilterPanels(null);
+});
+<\/script>
+</body></html>`;
+  }
+  $('dropboxOk').onclick=()=>{
+    const selTypes=Array.from($('dropboxTypeList').querySelectorAll('input:checked')).map(c=>c.value);
+    if(!selTypes.length){toast('Please select at least one Type');return;}
+    const rows=db.records.filter(r=>selTypes.includes(r.type)&&costOf(r)>0);
+    if(!rows.length){toast('No matching records found (Cost/Kg must be greater than 0)',4000);return;}
+    const groups={};
+    rows.forEach(r=>{
+      const key=(r.mkt||'').trim()||'Unknown';
+      (groups[key]=groups[key]||[]).push(r);
+    });
+    const sortedKeys=Object.keys(groups).sort((a,b)=>a.localeCompare(b));
+    const groupLists={};
+    sortedKeys.forEach(k=>{groupLists[k]=[...groups[k]].sort((a,b)=>(b.date||'').localeCompare(a.date||''));});
+    pendingDropbox={sortedKeys,groupLists,rows};
     $('dropboxOv').classList.remove('show');
-    toast(`Exported ${rows.length} record(s) into ${Object.keys(groups).length} sheet(s)`,4000);
+    $('dropboxVerOv').classList.add('show');
   };
   $('bFormat').onclick=()=>{
     $('fmtContent').innerHTML='';
