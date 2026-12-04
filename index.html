@@ -1200,7 +1200,8 @@
     $(dropId).addEventListener('mouseleave',()=>{$(menuId).style.removeProperty('display');});
   });
   document.querySelectorAll('#fmtMenu button').forEach(btn=>{
-    btn.addEventListener('click',()=>{
+    btn.addEventListener('click',(e)=>{
+      if(!(qText.trim()||advActive())){toast('Please filter first all value.');e.stopImmediatePropagation();return;}
       $('fmtContent').innerHTML='';
       $('fmtPrint').style.display='none';
       $('ldfchkGo').style.display='none';
