@@ -37,6 +37,20 @@
   .toolbar button#bMultiMail:hover{background:#b21f1f;border-color:#b21f1f}
   .toolbar button#bDelSel{background:#d62f2f;color:#fff;border-color:#d62f2f}
   .toolbar button#bDelSel:hover{background:#b21f1f;border-color:#b21f1f}
+  .opDropdown{position:relative;display:inline-block}
+  .toolbar button#bOperation{background:#0b3d91;color:#fff;border-color:#0b3d91}
+  .toolbar button#bOperation:hover{background:#082b68;border-color:#082b68}
+  .toolbar button#bReport{background:#0b3d91;color:#fff;border-color:#0b3d91}
+  .toolbar button#bReport:hover{background:#082b68;border-color:#082b68}
+  .toolbar button#bDyes{background:#0b3d91;color:#fff;border-color:#0b3d91}
+  .toolbar button#bDyes:hover{background:#082b68;border-color:#082b68}
+  .toolbar button#bMailing{background:#0b3d91;color:#fff;border-color:#0b3d91}
+  .toolbar button#bMailing:hover{background:#082b68;border-color:#082b68}
+  .toolbar button#bService{background:#0b3d91;color:#fff;border-color:#0b3d91}
+  .toolbar button#bService:hover{background:#082b68;border-color:#082b68}
+  .opMenu{display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 16px rgba(0,0,0,.18);z-index:60;padding:5px;flex-direction:column;gap:4px;min-width:90px}
+  .opDropdown:hover .opMenu,.opDropdown:focus-within .opMenu{display:flex}
+  .opMenu button{width:100%;text-align:left}
   .toolbar button#bWhatsapp{background:#25d366;color:#fff;border-color:#25d366}
   .toolbar button#bWhatsapp:hover{background:#1ebe57;border-color:#1ebe57}
   .fbar{display:none;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:#5b6b7e}
@@ -431,20 +445,55 @@
 <div class="toolbar">
   <input id="qSearch" class="qs" placeholder="Search Marketing / Buyer / Shade / Labdip No" autocomplete="off">
   <button id="bAdv" title="Open advance search with multiple filter options">Advance Search</button>
-  <button id="bAdd" title="Add a new recipe record">Add</button>
-  <button id="bEdit" title="Edit the selected record">Edit</button>
-  <button id="bView" title="View full details of the selected record">View</button>
-  <button id="bPrint" title="Print the selected record as a recipe report">Print</button>
-  <button id="bRepPrint" title="Print a table report of all records currently shown">Report Print</button>
-  <button id="bDyeUp" title="Upload an Excel file of dyes name &amp; price">Dyes Upload</button>
-  <button id="bDyeView" title="View, search &amp; download the uploaded dyes list">Dyes View</button>
-  <button id="bLock" title="Lock or unlock the selected record from editing">Lock</button>
-  <button id="bTableExcel" class="excel" title="Download the table currently shown as an Excel file">Excel</button>
-  <button id="bCopy" title="Duplicate the selected record as a new row">Copy</button>
-  <button id="bMail" title="Email the selected record's cost details via Outlook">Mail</button>
-  <button id="bMultiMail" title="Email all currently filtered records' cost details + a PDF report">Multiple Mail</button>
-  <button id="bWhatsapp" title="Send the selected record's cost details via WhatsApp (cost must be above 0.2$)">WhatsApp</button>
-  <button id="bFormat" title="Print a Lab Dip Submission Form by ATML No">Format</button>
+  <div class="opDropdown" id="opDropdown">
+    <button id="bOperation" title="Add, Edit or View a record">Operation &#9662;</button>
+    <div class="opMenu" id="opMenu">
+      <button id="bAdd" title="Add a new recipe record">Add</button>
+      <button id="bEdit" title="Edit the selected record">Edit</button>
+      <button id="bView" title="View full details of the selected record">View</button>
+    </div>
+  </div>
+  <div class="opDropdown" id="repDropdown">
+    <button id="bReport" title="Print, Report Print or Excel export">Report &#9662;</button>
+    <div class="opMenu" id="repMenu">
+      <button id="bPrint" title="Print the selected record as a recipe report">Print</button>
+      <button id="bRepPrint" title="Print a table report of all records currently shown">Report Print</button>
+      <button id="bTableExcel" class="excel" title="Download the table currently shown as an Excel file">Excel</button>
+    </div>
+  </div>
+  <div class="opDropdown" id="dyeDropdown">
+    <button id="bDyes" title="Upload or view the dyes list">Dyes &#9662;</button>
+    <div class="opMenu" id="dyeMenu">
+      <button id="bDyeUp" title="Upload an Excel file of dyes name &amp; price">Dyes Upload</button>
+      <button id="bDyeView" title="View, search &amp; download the uploaded dyes list">Dyes View</button>
+    </div>
+  </div>
+  <div class="opDropdown" id="svcDropdown">
+    <button id="bService" title="Lock/Unlock or Copy the selected record">Service &#9662;</button>
+    <div class="opMenu" id="svcMenu">
+      <button id="bLock" title="Lock or unlock the selected record from editing">Lock</button>
+      <button id="bCopy" title="Duplicate the selected record as a new row">Copy</button>
+    </div>
+  </div>
+  <div class="opDropdown" id="mailDropdown">
+    <button id="bMailing" title="Mail, Multiple Mail or WhatsApp">Mailing &#9662;</button>
+    <div class="opMenu" id="mailMenu">
+      <button id="bMail" title="Email the selected record's cost details via Outlook">Mail</button>
+      <button id="bMultiMail" title="Email all currently filtered records' cost details + a PDF report">Multiple Mail</button>
+      <button id="bWhatsapp" title="Send the selected record's cost details via WhatsApp (cost must be above 0.2$)">WhatsApp</button>
+    </div>
+  </div>
+  <div class="opDropdown" id="fmtDropdown">
+    <button id="bFormat" title="Print a Lab Dip Submission Form by ATML No">Format &#9662;</button>
+    <div class="opMenu" id="fmtMenu">
+      <button type="button" class="btn" id="btnAtmlCode">ATML Code</button>
+      <button type="button" class="btn" id="btn10cm">10cm</button>
+      <button type="button" class="btn" id="btnSweater1">Sweater1</button>
+      <button type="button" class="btn" id="btnEnvelope">Envelope</button>
+      <button type="button" class="btn" id="btnPVH">PVH</button>
+      <button type="button" class="btn" id="btnDKC">DKC</button>
+    </div>
+  </div>
   <button id="bDropbox" title="Export selected Type's records as Excel, a browsable Web (HTML) file, or both">DropBox</button>
   <button id="bSelAll" style="display:none" title="Select all rows currently shown in the table">Select All</button>
   <button id="bDelSel" style="display:none" title="Delete all ticked rows">Delete</button>
@@ -668,14 +717,6 @@
 <div class="overlay" id="fmtOv">
   <div class="modal fmtmodal">
     <h2 class="ldf-title">Print Your Lab Dip Submission.</h2>
-    <div class="fmtbtns">
-      <button type="button" class="btn" id="btnAtmlCode">ATML Code</button>
-      <button type="button" class="btn" id="btn10cm">10cm</button>
-      <button type="button" class="btn" id="btnSweater1">Sweater1</button>
-      <button type="button" class="btn" id="btnEnvelope">Envelope</button>
-      <button type="button" class="btn" id="btnPVH">PVH</button>
-      <button type="button" class="btn" id="btnDKC">DKC</button>
-    </div>
     <div id="fmtContent"></div>
     <div class="actions">
       <button type="button" class="btn sec" id="fmtClose" title="Close this window">Close</button>
@@ -708,6 +749,7 @@
   let tt;function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),ms||2400);}
   function setStatus(on,txt){$('dbDot').classList.toggle('on',on);$('dbTxt').textContent=txt;$('bConn').style.display=on?'none':'';}
   const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const safeInlineJson=obj=>JSON.stringify(obj).replace(/<\/script/gi,'<\\/script').replace(/`/g,'\\`').replace(/\$\{/g,'\\${');
   const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;};
   const p2=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return isNaN(n)?'':n.toFixed(2);};
   const pctFmt=v=>{const s=String(v??'').trim();return s===''?'':(/^\./.test(s)?'0'+s:s);};
@@ -1151,6 +1193,21 @@
     $('btnExampleXL').style.display=showImport?'':'none';
     $('recOv').classList.add('show');
   }
+  [['opDropdown','opMenu'],['repDropdown','repMenu'],['dyeDropdown','dyeMenu'],['mailDropdown','mailMenu'],['fmtDropdown','fmtMenu'],['svcDropdown','svcMenu']].forEach(([dropId,menuId])=>{
+    document.querySelectorAll('#'+menuId+' button').forEach(btn=>{
+      btn.addEventListener('click',()=>{btn.blur();$(menuId).style.display='none';});
+    });
+    $(dropId).addEventListener('mouseleave',()=>{$(menuId).style.removeProperty('display');});
+  });
+  document.querySelectorAll('#fmtMenu button').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      $('fmtContent').innerHTML='';
+      $('fmtPrint').style.display='none';
+      $('ldfchkGo').style.display='none';
+      setActiveFmtBtn(null);
+      $('fmtOv').classList.add('show');
+    });
+  });
   $('bAdd').onclick=()=>openForm(null);
   $('bEdit').onclick=()=>{const r=sel();if(!r)return;if(r.locked){toast('Record is locked');return;}openForm(r);};
   $('recCancel').onclick=()=>$('recOv').classList.remove('show');
@@ -2193,6 +2250,8 @@
     return s;
   }
   const DROPBOX_HEADER=['Type','Esim. Order no.','ATML No','Date','Marketing Person','Buyer','Shade Name','Pantone Number','Yarn Count & Composition','Pretreatment','Labdip No','Part?','Shade%','Cost/Kg ($)','Remarks'];
+  const DASH_EXCLUDE_MKT_NAMES=['Md Salauddin','Unknown'];
+  const countMktPersons=sortedKeys=>sortedKeys.filter(k=>!DASH_EXCLUDE_MKT_NAMES.includes(k)).length;
   function dropboxCostClass(r){
     const cv=costOf(r);
     const isBoth=partOf(r)==='Both';
@@ -2238,12 +2297,12 @@
   $('dropboxVerCancel').onclick=()=>{pendingDropbox=null;$('dropboxVerOv').classList.remove('show');};
   async function runDropboxExport(mode){
     if(!pendingDropbox)return;
-    const {sortedKeys,groupLists,rows}=pendingDropbox;
+    const {sortedKeys,groupLists,rows,selTypes}=pendingDropbox;
     if(mode==='excel'||mode==='both'){
       await buildDropboxExcel(sortedKeys,groupLists);
     }
     if(mode==='html'||mode==='both'){
-      const htmlStr=buildDropboxHtml(sortedKeys,groupLists);
+      const htmlStr=buildDropboxHtml(sortedKeys,groupLists,selTypes);
       const blob=new Blob([htmlStr],{type:'text/html'});
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a');
@@ -2286,9 +2345,9 @@
     r+=2;
     const kpis=[
       {label:'Total LABDIP',val:stats.dashTotalRecords,fill:null,font:null},
-      {label:'Marketing Persons',val:sortedKeys.length,fill:null,font:null},
-      {label:'Red Alert',val:stats.dashRedCount,fill:'FFFF0000',font:'FFFFFFFF'},
-      {label:'Orange Watch',val:stats.dashOrangeCount,fill:'FFFFA500',font:null},
+      {label:'Marketing Persons',val:countMktPersons(sortedKeys),fill:null,font:null},
+      {label:'Red Alert (0.3$+)',val:stats.dashRedCount,fill:'FFFF0000',font:'FFFFFFFF'},
+      {label:'Orange Watch (0.25 to 0.30$)',val:stats.dashOrangeCount,fill:'FFFFA500',font:null},
       {label:'Below 0.2',val:stats.dashBelow02Count,fill:null,font:null},
       {label:'0.2 - 0.25 (Single)',val:stats.dash02to025Count,fill:null,font:null},
       {label:'0.25 - 0.3 (Single)',val:stats.dash025to03Count,fill:null,font:null}
@@ -2342,15 +2401,15 @@
       }
       r+=2;
     }
-    section('Records by Marketing Person',['Marketing Person','LabDip Count','% of Total'],
+    section('Labdips by Marketing Person',['Marketing Person','LabDip Count','% of Total'],
       stats.dashMktBreak.map(i=>[i.name,i.count,((i.count/(stats.dashTotalRecords||1))*100).toFixed(1)+'%']),2,null,true);
     section('Records by Type',['Type','LabDip Count'],
       stats.dashTypeBreak.map(i=>[i.name,i.count]),2);
     section('Cost Risk by Marketing Person',['Marketing Person','Normal','Orange','Red','Total'],
       stats.dashMktRiskBreak.map(i=>[i.name,i.normal,i.orange,i.red,i.total]),null,null,true);
-    section('Red Cost Analysis by Marketing Person',['Marketing Person','Red Count','% of Own Total'],
+    section('Red Cost ($0.3+) Analysis by Marketing Person',['Marketing Person','Red Count','% of Own Total'],
       stats.dashMktRedBreak.map(i=>[i.name,i.count,((i.count/(i.total||1))*100).toFixed(1)+'%']),2,'FFFF0000',true);
-    section('Orange Cost Analysis by Marketing Person',['Marketing Person','Orange Count','% of Own Total'],
+    section('Orange Cost ($0.25 to $0.30) Analysis by Marketing Person',['Marketing Person','Orange Count','% of Own Total'],
       stats.dashMktOrangeBreak.map(i=>[i.name,i.count,((i.count/(i.total||1))*100).toFixed(1)+'%']),2,'FFFFA500',true);
   }
   function computeMktSheetNames(sortedKeys){
@@ -2430,9 +2489,25 @@
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
-  function buildDropboxHtml(sortedKeys,groupLists){
-    const header=DROPBOX_HEADER;
-    const COST_CI=13;/* 0-based index of Cost/Kg ($) in header */
+  function buildDropboxHtml(sortedKeys,groupLists,selTypes){
+    const includeAtmlNo=Array.isArray(selTypes)&&selTypes.includes('Deskloom');
+    const excludeColIdx=new Set();
+    DROPBOX_HEADER.forEach((h,idx)=>{
+      if(h==='Pretreatment')excludeColIdx.add(idx);
+      if(h==='ATML No'&&!includeAtmlNo)excludeColIdx.add(idx);
+    });
+    const header=DROPBOX_HEADER.filter((h,idx)=>!excludeColIdx.has(idx));
+    const COST_CI=header.indexOf('Cost/Kg ($)');
+    const allRowsFlat=sortedKeys.reduce((acc,k)=>acc.concat(groupLists[k]),[]);
+    function fmtDashDurDate(ds){
+      if(!ds)return '';
+      const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+      const p=ds.split('-');
+      if(p.length!==3)return ds;
+      return parseInt(p[2],10)+' '+(months[parseInt(p[1],10)-1]||'')+' '+p[0];
+    }
+    const allDatesSorted=allRowsFlat.map(r=>r.date).filter(Boolean).sort();
+    const dataDurationText=allDatesSorted.length?('Data Duration : '+fmtDashDurDate(allDatesSorted[0])+' to '+fmtDashDurDate(allDatesSorted[allDatesSorted.length-1])):'';
     const stats=computeDashboardStats(sortedKeys,groupLists);
     const {dashTotalRecords,dashRedCount,dashOrangeCount,dashBelow02Count,dash02to025Count,dash025to03Count,dashMktBreak,dashTypeBreak,dashMktRiskBreak,dashMktRedBreak,dashMktOrangeBreak}=stats;
     function buildBars(items,showCost,colorClass,pctMode){
@@ -2440,8 +2515,10 @@
       return items.map(i=>{
         let valText=showCost?(i.count+' LabDip &middot; $'+i.cost.toFixed(2)):(i.count+' LabDip');
         const pctBase=pctMode==='own'?(i.total||0):(typeof pctMode==='number'?pctMode:0);
-        if(pctBase)valText+=' ('+(i.count/pctBase*100).toFixed(1)+'%)';
-        return `<div class="barRow"><div class="barLabel" title="${esc(i.name)}">${esc(i.name)}</div><div class="barTrack"><div class="barFill${colorClass?(' '+colorClass):''}" style="width:${(i.count/maxCount*100).toFixed(1)}%"></div></div><div class="barVal">${valText}</div></div>`;
+        let pctVal=0,pctOnBar='';
+        if(pctBase){pctVal=i.count/pctBase*100;const pctStr=pctVal.toFixed(1)+'%';valText+=pctMode==='own'?' (<b>'+pctStr+'</b>)':' ('+pctStr+')';if(pctMode==='own')pctOnBar=`<span class="barPctLabel">${pctStr}</span>`;}
+        const barWidth=pctMode==='own'?pctVal:(i.count/maxCount*100);
+        return `<div class="barRow"><div class="barLabel" title="${esc(i.name)}">${esc(i.name)}</div><div class="barTrack"><div class="barFill${colorClass?(' '+colorClass):''}" style="width:${barWidth.toFixed(1)}%"></div>${pctOnBar}</div><div class="barVal">${valText}</div></div>`;
       }).join('');
     }
     function buildRiskBars(items){
@@ -2457,28 +2534,38 @@
     const dashMktRedBarsHtml=buildBars(dashMktRedBreak,false,'barRed','own');
     const dashMktOrangeBarsHtml=buildBars(dashMktOrangeBreak,false,'barOrange','own');
     const dashboardHtml=`<div class="dashboard active" id="dashboardPanel">
+      <div class="dashDateFilter">
+        <label>From <input type="date" id="dashFrom"></label>
+        <label>To <input type="date" id="dashTo"></label>
+        <button type="button" class="dashFilterBtn" id="dashFilterApply">Apply</button>
+        <button type="button" class="dashFilterBtn sec" id="dashFilterClear">Clear</button>
+        <span class="dashDataDuration" id="dashDataDuration">${esc(dataDurationText)}</span>
+      </div>
+      <div id="dashDynamic">
       <div class="kpiGrid">
         <div class="kpiCard"><div class="kpiVal">${dashTotalRecords}</div><div class="kpiLabel">Total LABDIP</div></div>
-        <div class="kpiCard"><div class="kpiVal">${sortedKeys.length}</div><div class="kpiLabel">Marketing Persons</div></div>
-        <div class="kpiCard kpiRed"><div class="kpiVal">${dashRedCount}</div><div class="kpiLabel">Red Alert</div></div>
-        <div class="kpiCard kpiOrange"><div class="kpiVal">${dashOrangeCount}</div><div class="kpiLabel">Orange Watch</div></div>
+        <div class="kpiCard"><div class="kpiVal">${countMktPersons(sortedKeys)}</div><div class="kpiLabel">Marketing Persons</div></div>
+        <div class="kpiCard kpiRed"><div class="kpiVal">${dashRedCount}</div><div class="kpiLabel">Red Alert (0.3$+)</div></div>
+        <div class="kpiCard kpiOrange"><div class="kpiVal">${dashOrangeCount}</div><div class="kpiLabel">Orange Watch (0.25 to 0.30$)</div></div>
         <div class="kpiCard kpiRed"><div class="kpiVal">${dashBelow02Count}</div><div class="kpiLabel">Below 0.2</div></div>
         <div class="kpiCard kpiOrange"><div class="kpiVal">${dash02to025Count}</div><div class="kpiLabel">0.2 - 0.25 (Single)</div></div>
         <div class="kpiCard kpiOrange"><div class="kpiVal">${dash025to03Count}</div><div class="kpiLabel">0.25 - 0.3 (Single)</div></div>
       </div>
       <div class="dashRow dashRow3">
-        <div class="dashPanel"><h3>Records by Marketing Person</h3>${dashMktBarsHtml}</div>
+        <div class="dashPanel"><h3>Labdips by Marketing Person</h3>${dashMktBarsHtml}</div>
         <div class="dashPanel"><h3>Records by Type</h3>${dashTypeBarsHtml}</div>
-        <div class="dashPanel"><h3>Cost Risk by Marketing Person</h3><div class="stackLegend"><span class="legDot legNormal"></span>Normal<span class="legDot legOrange"></span>Orange<span class="legDot legRed"></span>Red</div>${dashMktRiskBarsHtml}</div>
+        <div class="dashPanel"><h3>Cost Risk by Marketing Person</h3><div class="stackLegend"><span class="legDot legNormal"></span>Normal<span class="legDot legOrange"></span>Orange ($0.25+)<span class="legDot legRed"></span>Red ($0.30+)</div>${dashMktRiskBarsHtml}</div>
       </div>
       <div class="dashRow dashRow2">
-        <div class="dashPanel"><h3>Red Cost Analysis by Marketing Person</h3>${dashMktRedBarsHtml}</div>
-        <div class="dashPanel"><h3>Orange Cost Analysis by Marketing Person</h3>${dashMktOrangeBarsHtml}</div>
+        <div class="dashPanel"><h3>Red Cost ($0.3+) Analysis by Marketing Person</h3>${dashMktRedBarsHtml}</div>
+        <div class="dashPanel"><h3>Orange Cost ($0.25 to $0.30) Analysis by Marketing Person</h3>${dashMktOrangeBarsHtml}</div>
+      </div>
       </div>
     </div>`;
     const menuItems=sortedKeys.map((k,i)=>`<li data-idx="${i}">${esc(k)} <span class="cnt">${groupLists[k].length}</span></li>`).join('');
-    const tables=sortedKeys.map((k,i)=>{
-      const rowsHtml=groupLists[k].map((r,ri)=>{
+    const sheetHeadHtml=`<th class="slHeader">SL</th>`+header.map((h,ci)=>`<th data-ci="${ci}">${esc(h)}<button type="button" class="filterBtn" data-ci="${ci}">&#9662;</button><div class="filterPanel"></div></th>`).join('');
+    function buildSheetRowsHtml(rows){
+      return rows.map((r,ri)=>{
         const cls=dropboxCostClass(r);
         const vals=[
           esc(r.type||''),
@@ -2514,15 +2601,21 @@
           costOf(r),
           (r.rem||'').toLowerCase()
         ];
-        const tds=vals.map((v,ci)=>{
+        const valsF=vals.filter((v,idx)=>!excludeColIdx.has(idx));
+        const sortValsF=sortVals.filter((v,idx)=>!excludeColIdx.has(idx));
+        const tds=valsF.map((v,ci)=>{
           const clsAttr=(ci===COST_CI&&cls)?` class="cost-${cls}"`:'';
-          return `<td data-ci="${ci}" data-sort="${esc(String(sortVals[ci]))}"${clsAttr}>${v}</td>`;
+          return `<td data-ci="${ci}" data-sort="${esc(String(sortValsF[ci]))}"${clsAttr}>${v}</td>`;
         }).join('');
         return `<tr><td class="slCell">${ri+1}</td>${tds}</tr>`;
       }).join('');
-      const headHtml=`<th class="slHeader">SL</th>`+header.map((h,ci)=>`<th data-ci="${ci}">${esc(h)}<button type="button" class="filterBtn" data-ci="${ci}">&#9662;</button><div class="filterPanel"></div></th>`).join('');
-      return `<table class="sheetTable" id="tbl-${i}"><thead><tr>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }
+    const tables=sortedKeys.map((k,i)=>{
+      const rowsHtml=buildSheetRowsHtml(groupLists[k]);
+      return `<table class="sheetTable" id="tbl-${i}"><thead><tr>${sheetHeadHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
     }).join('');
+    const highCostRows=allRowsFlat.filter(r=>dropboxCostClass(r)==='red').sort((a,b)=>costOf(b)-costOf(a));
+    const highCostTable=`<table class="sheetTable" id="tbl-highcost"><thead><tr>${sheetHeadHtml}</tr></thead><tbody>${buildSheetRowsHtml(highCostRows)}</tbody></table>`;
     return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Yarn Dyeing Lab Recipe Costing - ATML</title>
 <style>
@@ -2545,7 +2638,6 @@ header h1{font-size:18px;margin:0;font-weight:700}
 .toggleBtn{background:#255aa0;border:none;color:#fff;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:12px}
 .toggleBtn:hover{background:#1c4679}
 .content{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px 16px;min-height:0}
-.content.noScroll{overflow-y:hidden}
 table{border-collapse:collapse;width:100%;table-layout:auto;font-size:12px;background:#fff}
 th,td{border:1px solid #c9ccd1;padding:5px 8px;text-align:left;white-space:normal;word-break:break-word}
 th{background:#FCD5B4;font-weight:700;position:sticky;top:0;z-index:2}
@@ -2571,8 +2663,16 @@ td.cost-orange{background:#ffa500;font-weight:700}
 footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-size:12px;flex-shrink:0}
 .footerTagline{font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#fff}
 .sidebar .menuSection{padding:14px 14px 8px;margin:0;font-size:12px;letter-spacing:.5px;color:#dce8fb;text-transform:uppercase}
-.dashboard{display:none;padding:16px 0}
+.dashboard{display:none;padding:16px 0;zoom:.9}
 .dashboard.active{display:block}
+.dashDateFilter{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:12px;color:#334;flex-wrap:wrap}
+.dashDateFilter label{display:flex;align-items:center;gap:5px}
+.dashDateFilter input[type=date]{font-size:12px;padding:3px 6px;border:1px solid #ccc;border-radius:4px}
+.dashFilterBtn{font-size:12px;padding:4px 12px;border-radius:4px;border:1px solid #3072cc;background:#3072cc;color:#fff;cursor:pointer}
+.dashFilterBtn:hover{background:#255aa0}
+.dashFilterBtn.sec{background:#fff;color:#3072cc}
+.dashFilterBtn.sec:hover{background:#eef3fc}
+.dashDataDuration{font-weight:700;color:#1f2a37;margin-left:4px}
 .kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
 .kpiCard{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.1);padding:16px;text-align:center;border-top:4px solid #3072cc}
 .kpiCard.kpiRed{border-top-color:#ff0000}
@@ -2587,8 +2687,9 @@ footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-
 .dashPanel h3{margin:0 0 14px;font-size:14px;color:#1f2a37;border-bottom:2px solid #FCD5B4;padding-bottom:8px}
 .barRow{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px}
 .barLabel{width:110px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.barTrack{flex:1;background:#eef1f6;border-radius:4px;height:14px;overflow:hidden}
+.barTrack{flex:1;background:#eef1f6;border-radius:4px;height:14px;overflow:hidden;position:relative}
 .barFill{background:#3072cc;height:100%;border-radius:4px}
+.barPctLabel{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#1f2a37;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
 .barFill.barRed{background:#ff0000}
 .barFill.barOrange{background:#ffa500}
 .barVal{width:120px;flex-shrink:0;text-align:right;color:#556;white-space:nowrap}
@@ -2609,10 +2710,10 @@ footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-
 <header><button class="toggleBtn" id="toggleBtn">&#9776; Menu</button><h1>Yarn Dyeing Lab Recipe Costing - ATML</h1></header>
 <div class="bodyRow">
 <div class="sidebar" id="sidebar">
-<ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li></ul>
+<ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li><li data-idx="highcost">&#128293; High Cost List</li></ul>
 <h3>Marketing Person</h3><ul id="menuList">${menuItems}</ul></div>
 <div class="main">
-<div class="content noScroll" id="mainContent">${dashboardHtml}${tables}</div>
+<div class="content" id="mainContent">${dashboardHtml}${highCostTable}${tables}</div>
 <footer><div class="footerTagline">Better Quality, Lower Cost, Higher Productivity.</div></footer>
 </div>
 </div>
@@ -2658,14 +2759,16 @@ menuLis.forEach(function(li){
     if(li.dataset.idx==='dashboard'){
       sheetTables.forEach(function(t){t.classList.remove('active');});
       dashboardPanel.classList.add('active');
-      document.getElementById('mainContent').classList.add('noScroll');
+      var dF=document.getElementById('dashFrom'),dT=document.getElementById('dashTo');
+      if(dF)dF.value='';
+      if(dT)dT.value='';
+      renderDashboard(ALL_ROWS);
     }else{
       dashboardPanel.classList.remove('active');
       sheetTables.forEach(function(t){t.classList.remove('active');});
       var tbl=document.getElementById('tbl-'+li.dataset.idx);
       tbl.classList.add('active');
       ensureColumnsReady(tbl);
-      document.getElementById('mainContent').classList.remove('noScroll');
     }
   });
 });
@@ -2834,6 +2937,135 @@ document.addEventListener('click',function(e){
   if(e.target.closest('.filterPanel'))return;
   closeAllFilterPanels(null);
 });
+/* ---------- Dashboard date-range filter (client-side recompute) ---------- */
+var ALL_ROWS = ${safeInlineJson(allRowsFlat)};
+var DASH_EXCLUDE_MKT_NAMES_C=['Md Salauddin','Unknown'];
+function countMktPersonsC(sortedKeysC){return sortedKeysC.filter(function(k){return DASH_EXCLUDE_MKT_NAMES_C.indexOf(k)===-1;}).length;}
+function numC(v){var n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
+function costOfC(r){var arr=r.dyes||[];var s=0;for(var i=0;i<arr.length;i++){s+=numC(arr[i].price)*numC(arr[i].pct)/100;}return s;}
+function partOfC(r){var n=(r.dyes||[]).length;return n===0?'':n<=4?'Single':'Both';}
+function dropboxCostClassC(r){
+  var cv=costOfC(r);
+  var isBoth=partOfC(r)==='Both';
+  if(isBoth)return cv>=0.5?'red':'';
+  if(cv>=0.3)return 'red';
+  if(cv>=0.25)return 'orange';
+  return '';
+}
+function escC(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function groupRowsC(rows){
+  var groups={};
+  rows.forEach(function(r){
+    var key=(r.mkt||'').trim()||'Unknown';
+    (groups[key]=groups[key]||[]).push(r);
+  });
+  var sortedKeysC=Object.keys(groups).sort(function(a,b){return a.localeCompare(b);});
+  var groupListsC={};
+  sortedKeysC.forEach(function(k){groupListsC[k]=groups[k].slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});});
+  return {sortedKeys:sortedKeysC,groupLists:groupListsC};
+}
+function computeStatsC(sortedKeysC,groupListsC){
+  var allRows=sortedKeysC.reduce(function(acc,k){return acc.concat(groupListsC[k]);},[]);
+  var totalRecords=allRows.length;
+  var redCount=allRows.filter(function(r){return dropboxCostClassC(r)==='red';}).length;
+  var orangeCount=allRows.filter(function(r){return dropboxCostClassC(r)==='orange';}).length;
+  var below02=allRows.filter(function(r){return costOfC(r)<0.2;}).length;
+  var to025=allRows.filter(function(r){return partOfC(r)!=='Both'&&costOfC(r)>=0.2&&costOfC(r)<0.25;}).length;
+  var to03=allRows.filter(function(r){return partOfC(r)!=='Both'&&costOfC(r)>=0.25&&costOfC(r)<0.3;}).length;
+  var mktBreak=sortedKeysC.map(function(k){return {name:k,count:groupListsC[k].length,cost:groupListsC[k].reduce(function(s,r){return s+costOfC(r);},0)};});
+  var typeMap={};
+  allRows.forEach(function(r){
+    var tkey=r.type||'(blank)';
+    if(!typeMap[tkey])typeMap[tkey]={name:tkey,count:0,cost:0};
+    typeMap[tkey].count++;typeMap[tkey].cost+=costOfC(r);
+  });
+  var typeBreak=Object.keys(typeMap).map(function(k){return typeMap[k];}).sort(function(a,b){return b.count-a.count;});
+  var riskBreak=sortedKeysC.map(function(k){
+    var list=groupListsC[k];
+    var normal=list.filter(function(r){return dropboxCostClassC(r)==='';}).length;
+    var orange=list.filter(function(r){return dropboxCostClassC(r)==='orange';}).length;
+    var red=list.filter(function(r){return dropboxCostClassC(r)==='red';}).length;
+    return {name:k,normal:normal,orange:orange,red:red,total:list.length};
+  });
+  var redBreak=sortedKeysC.map(function(k){return {name:k,count:groupListsC[k].filter(function(r){return dropboxCostClassC(r)==='red';}).length,total:groupListsC[k].length};});
+  var orangeBreak=sortedKeysC.map(function(k){return {name:k,count:groupListsC[k].filter(function(r){return dropboxCostClassC(r)==='orange';}).length,total:groupListsC[k].length};});
+  return {totalRecords:totalRecords,redCount:redCount,orangeCount:orangeCount,below02:below02,to025:to025,to03:to03,mktBreak:mktBreak,typeBreak:typeBreak,riskBreak:riskBreak,redBreak:redBreak,orangeBreak:orangeBreak};
+}
+function buildBarsC(items,colorClass,pctMode){
+  var maxCount=Math.max.apply(null,items.map(function(i){return i.count;}).concat([1]));
+  return items.map(function(i){
+    var valText=i.count+' LabDip';
+    var pctBase=pctMode==='own'?(i.total||0):(typeof pctMode==='number'?pctMode:0);
+    var pctVal=0,pctOnBar='';
+    if(pctBase){
+      pctVal=i.count/pctBase*100;
+      var pctStr=pctVal.toFixed(1)+'%';
+      valText+=pctMode==='own'?' (<b>'+pctStr+'</b>)':' ('+pctStr+')';
+      if(pctMode==='own')pctOnBar='<span class="barPctLabel">'+pctStr+'</span>';
+    }
+    var barWidth=pctMode==='own'?pctVal:(i.count/maxCount*100);
+    return '<div class="barRow"><div class="barLabel" title="'+escC(i.name)+'">'+escC(i.name)+'</div><div class="barTrack"><div class="barFill'+(colorClass?(' '+colorClass):'')+'" style="width:'+barWidth.toFixed(1)+'%"></div>'+pctOnBar+'</div><div class="barVal">'+valText+'</div></div>';
+  }).join('');
+}
+function buildRiskBarsC(items){
+  return items.map(function(i){
+    var tot=i.total||1;
+    var nPct=(i.normal/tot*100).toFixed(1),oPct=(i.orange/tot*100).toFixed(1),rPct=(i.red/tot*100).toFixed(1);
+    return '<div class="barRow"><div class="barLabel" title="'+escC(i.name)+'">'+escC(i.name)+'</div><div class="stackTrack"><div class="stackSeg segNormal" style="width:'+nPct+'%"></div><div class="stackSeg segOrange" style="width:'+oPct+'%"></div><div class="stackSeg segRed" style="width:'+rPct+'%"></div></div><div class="barVal">'+i.normal+'N / '+i.orange+'O / '+i.red+'R</div></div>';
+  }).join('');
+}
+function fmtDashDurDateC(ds){
+  if(!ds)return '';
+  var months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  var p=ds.split('-');
+  if(p.length!==3)return ds;
+  return parseInt(p[2],10)+' '+(months[parseInt(p[1],10)-1]||'')+' '+p[0];
+}
+function renderDashboard(rows){
+  var allDatesC=rows.map(function(r){return r.date;}).filter(Boolean).sort();
+  var durEl=document.getElementById('dashDataDuration');
+  if(durEl)durEl.textContent=allDatesC.length?('Data Duration : '+fmtDashDurDateC(allDatesC[0])+' to '+fmtDashDurDateC(allDatesC[allDatesC.length-1])):'Data Duration : -';
+  var g=groupRowsC(rows);
+  var s=computeStatsC(g.sortedKeys,g.groupLists);
+  var mktBarsHtml=buildBarsC(s.mktBreak,null,s.totalRecords);
+  var typeBarsHtml=buildBarsC(s.typeBreak,null,0);
+  var riskBarsHtml=buildRiskBarsC(s.riskBreak);
+  var redBarsHtml=buildBarsC(s.redBreak,'barRed','own');
+  var orangeBarsHtml=buildBarsC(s.orangeBreak,'barOrange','own');
+  var html=''
+    +'<div class="kpiGrid">'
+    +'<div class="kpiCard"><div class="kpiVal">'+s.totalRecords+'</div><div class="kpiLabel">Total LABDIP</div></div>'
+    +'<div class="kpiCard"><div class="kpiVal">'+countMktPersonsC(g.sortedKeys)+'</div><div class="kpiLabel">Marketing Persons</div></div>'
+    +'<div class="kpiCard kpiRed"><div class="kpiVal">'+s.redCount+'</div><div class="kpiLabel">Red Alert (0.3$+)</div></div>'
+    +'<div class="kpiCard kpiOrange"><div class="kpiVal">'+s.orangeCount+'</div><div class="kpiLabel">Orange Watch (0.25 to 0.30$)</div></div>'
+    +'<div class="kpiCard kpiRed"><div class="kpiVal">'+s.below02+'</div><div class="kpiLabel">Below 0.2</div></div>'
+    +'<div class="kpiCard kpiOrange"><div class="kpiVal">'+s.to025+'</div><div class="kpiLabel">0.2 - 0.25 (Single)</div></div>'
+    +'<div class="kpiCard kpiOrange"><div class="kpiVal">'+s.to03+'</div><div class="kpiLabel">0.25 - 0.3 (Single)</div></div>'
+    +'</div>'
+    +'<div class="dashRow dashRow3">'
+    +'<div class="dashPanel"><h3>Labdips by Marketing Person</h3>'+mktBarsHtml+'</div>'
+    +'<div class="dashPanel"><h3>Records by Type</h3>'+typeBarsHtml+'</div>'
+    +'<div class="dashPanel"><h3>Cost Risk by Marketing Person</h3><div class="stackLegend"><span class="legDot legNormal"></span>Normal<span class="legDot legOrange"></span>Orange ($0.25+)<span class="legDot legRed"></span>Red ($0.30+)</div>'+riskBarsHtml+'</div>'
+    +'</div>'
+    +'<div class="dashRow dashRow2">'
+    +'<div class="dashPanel"><h3>Red Cost ($0.3+) Analysis by Marketing Person</h3>'+redBarsHtml+'</div>'
+    +'<div class="dashPanel"><h3>Orange Cost ($0.25 to $0.30) Analysis by Marketing Person</h3>'+orangeBarsHtml+'</div>'
+    +'</div>';
+  document.getElementById('dashDynamic').innerHTML=html;
+}
+document.getElementById('dashFilterApply').addEventListener('click',function(){
+  var from=document.getElementById('dashFrom').value;
+  var to=document.getElementById('dashTo').value;
+  var rows=ALL_ROWS;
+  if(from)rows=rows.filter(function(r){return (r.date||'')>=from;});
+  if(to)rows=rows.filter(function(r){return (r.date||'')<=to;});
+  renderDashboard(rows);
+});
+document.getElementById('dashFilterClear').addEventListener('click',function(){
+  document.getElementById('dashFrom').value='';
+  document.getElementById('dashTo').value='';
+  renderDashboard(ALL_ROWS);
+});
 <\/script>
 </body></html>`;
   }
@@ -2850,16 +3082,9 @@ document.addEventListener('click',function(e){
     const sortedKeys=Object.keys(groups).sort((a,b)=>a.localeCompare(b));
     const groupLists={};
     sortedKeys.forEach(k=>{groupLists[k]=[...groups[k]].sort((a,b)=>(b.date||'').localeCompare(a.date||''));});
-    pendingDropbox={sortedKeys,groupLists,rows};
+    pendingDropbox={sortedKeys,groupLists,rows,selTypes};
     $('dropboxOv').classList.remove('show');
     $('dropboxVerOv').classList.add('show');
-  };
-  $('bFormat').onclick=()=>{
-    $('fmtContent').innerHTML='';
-    $('fmtPrint').style.display='none';
-    $('ldfchkGo').style.display='none';
-    setActiveFmtBtn(null);
-    $('fmtOv').classList.add('show');
   };
   $('fmtClose').onclick=()=>{$('fmtOv').classList.remove('show');};
   function showLabdipChecklist(matches,atmlNo,builderFn){
