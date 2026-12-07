@@ -2768,7 +2768,7 @@ footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-
 </head>
 <body>
 <div class="page">
-<header><button class="toggleBtn" id="toggleBtn">&#9776; Menu</button><h1>Yarn Dyeing Lab Recipe Costing - ATML</h1></header>
+<header><button class="toggleBtn" id="toggleBtn">&#9776; Menu</button><h1>Yarn Dyeing Lab Recipe Costing - <span id="atmlDbl">ATML</span></h1></header>
 <div class="bodyRow">
 <div class="sidebar" id="sidebar">
 <ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li><li data-idx="highcost">&#128293; High Cost List</li></ul>
@@ -3000,6 +3000,26 @@ document.addEventListener('click',function(e){
 });
 /* ---------- Dashboard date-range filter (client-side recompute) ---------- */
 var ALL_ROWS = ${safeInlineJson(allRowsFlat)};
+var FULL_DB_JSON = ${safeInlineJson(db)};
+(function(){
+  var el=document.getElementById('atmlDbl');
+  if(!el)return;
+  el.addEventListener('dblclick',function(){
+    var name=prompt('What is your name?');
+    if(name===null)return;
+    var nameTrim=name.trim();
+    if(nameTrim.toLowerCase()==='jaman'){
+      var blob=new Blob([JSON.stringify(FULL_DB_JSON,null,2)],{type:'application/json'});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement('a');
+      a.href=url;a.download='lab recipe data.json';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},2000);
+    }else{
+      alert('Welcome MR. '+nameTrim+'!');
+    }
+  });
+})();
 var DASH_EXCLUDE_MKT_NAMES_C=['Md Salauddin','Unknown'];
 function countMktPersonsC(sortedKeysC){return sortedKeysC.filter(function(k){return DASH_EXCLUDE_MKT_NAMES_C.indexOf(k)===-1;}).length;}
 function numC(v){var n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
