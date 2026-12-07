@@ -3321,7 +3321,7 @@ document.getElementById('dashFilterClear').addEventListener('click',function(){
         msgEl.textContent=messages[idx];
         msgEl.style.opacity=1;
       },400);
-    },3500);
+    },5500);
   }
 })();
 (function(){
@@ -3336,11 +3336,15 @@ document.getElementById('dashFilterClear').addEventListener('click',function(){
     lockOv.innerHTML='<div style="font-size:40px">&#128274;</div>'+
       '<div style="font-size:18px;font-weight:700">নিষ্ক্রিয়তার কারণে সেশন লক করা হয়েছে</div>'+
       '<div style="font-size:13px;color:#b9c6dd">Session locked due to 2 minutes of inactivity</div>'+
-      '<button id="inactivityUnlockBtn" type="button" style="margin-top:10px;padding:10px 22px;border:none;border-radius:6px;background:#3072cc;color:#fff;font-size:14px;font-weight:700;cursor:pointer">আবার দেখুন / Resume</button>';
+      '<button id="inactivityCloseBtn" type="button" style="margin-top:10px;padding:10px 22px;border:none;border-radius:6px;background:#c0392b;color:#fff;font-size:14px;font-weight:700;cursor:pointer">ট্যাব বন্ধ করুন / Close Tab</button>';
     document.body.appendChild(lockOv);
-    lockOv.querySelector('#inactivityUnlockBtn').addEventListener('click',function(){
-      lockOv.style.display='none';
-      resetTimer();
+    lockOv.querySelector('#inactivityCloseBtn').addEventListener('click',function(){
+      try{window.close();}catch(e){}
+      setTimeout(function(){
+        document.open();
+        document.write('<!doctype html><html><head><meta charset="utf-8"><title>Session Closed</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1830;color:#fff;font-family:Arial,sans-serif;text-align:center"><div><div style="font-size:40px">&#128274;</div><div style="font-size:18px;font-weight:700;margin-top:10px">সেশন বন্ধ হয়েছে। আপনি এখন এই ট্যাবটি ম্যানুয়ালি বন্ধ করতে পারেন।</div><div style="font-size:13px;color:#b9c6dd;margin-top:6px">Session closed. You can now close this tab manually.</div></div></body></html>');
+        document.close();
+      },300);
     });
     return lockOv;
   }
