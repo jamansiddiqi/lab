@@ -571,7 +571,7 @@
       <table class="dyetbl"><thead><tr><th>Dyes Name</th><th style="width:110px">Shade %</th><th style="width:130px">Price</th><th style="width:40px"></th></tr></thead>
       <tbody id="dyeRows"></tbody></table>
       <div class="dyeempty" id="dyeEmpty">No dyes added. Click <b>Dyes Add</b>.</div>
-      <div class="totalrow"><span>Shade% : <span id="totPct">0.00</span>%</span><span>Cost/Kg ($): <span id="totCost">0.000</span> $</span></div>
+      <div class="totalrow"><span>Shade% : <span id="totPct">0.000</span>%</span><span>Cost/Kg ($): <span id="totCost">0.000</span> $</span></div>
     </div>
     <div class="actions">
       <button type="button" class="btn sec" id="btnImportXL" title="Bulk add records by uploading an Excel file">Import</button>
@@ -1004,7 +1004,9 @@
       const _labGroup=_labTrim?(labMap[low(_labTrim)]||[]):[];
       const _labDup=_labGroup.length>1;
       const _labCell=_labDup?`<td data-col="lab" class="labdup" title="This LD duplicated on ${esc(_labGroup.filter(x2=>x2.id!==r.id).map(x2=>dt(x2.date)||'(no date)').join(', '))}">${esc(r.lab)}</td>`:`<td data-col="lab">${esc(r.lab)}</td>`;
-      tr.innerHTML=`<td data-col="multisel" class="multiSelCell"><input type="checkbox" class="rowSelChk" data-id="${r.id}" ${multiDelSel.has(r.id)?'checked':''}></td><td data-col="hash">${i+1}</td><td data-col="sl">${sl}</td><td data-col="type">${esc(r.type)}</td><td data-col="esim" class="small70">${esc(r.esim)}</td><td data-col="atml" class="small70">${r.atml?'ATML-'+esc(r.atml):''}</td><td data-col="date">${esc(r.date)}</td><td data-col="mkt" class="small70">${esc(r.mkt)}</td><td data-col="buyer">${esc(r.buyer)}</td><td data-col="shade">${esc(r.shade)}</td><td data-col="pantone">${esc(r.pantone)}</td><td data-col="count">${esc(r.count)}</td><td data-col="pre">${esc(r.pre)}</td>${_labCell}<td data-col="part">${esc(partOf(r))}</td><td data-col="pct">${pctOf(r).toFixed(2)}%</td><td data-col="cost">${_cCell}</td><td data-col="rem">${esc(r.rem)}</td><td data-col="lock">${r.locked?'<span class="lockic">&#128274;</span>':''}</td><td data-col="entryby">${esc(r.by)}${r.at?' | '+fmtTime(r.at):''}</td>`;
+      const _pctTitle=(r.dyes||[]).filter(d=>d&&(d.name||num(d.pct))).map(d=>`${titleCase(d.name)||'(no name)'}: ${num(d.pct).toFixed(3)}%`).join('\n');
+      const _pctCell=`<td data-col="pct"${_pctTitle?` title="${esc(_pctTitle)}"`:''}>${pctOf(r).toFixed(3)}%</td>`;
+      tr.innerHTML=`<td data-col="multisel" class="multiSelCell"><input type="checkbox" class="rowSelChk" data-id="${r.id}" ${multiDelSel.has(r.id)?'checked':''}></td><td data-col="hash">${i+1}</td><td data-col="sl">${sl}</td><td data-col="type">${esc(r.type)}</td><td data-col="esim" class="small70">${esc(r.esim)}</td><td data-col="atml" class="small70">${r.atml?'ATML-'+esc(r.atml):''}</td><td data-col="date">${esc(r.date)}</td><td data-col="mkt" class="small70">${esc(r.mkt)}</td><td data-col="buyer">${esc(r.buyer)}</td><td data-col="shade">${esc(r.shade)}</td><td data-col="pantone">${esc(r.pantone)}</td><td data-col="count">${esc(r.count)}</td><td data-col="pre">${esc(r.pre)}</td>${_labCell}<td data-col="part">${esc(partOf(r))}</td>${_pctCell}<td data-col="cost">${_cCell}</td><td data-col="rem">${esc(r.rem)}</td><td data-col="lock">${r.locked?'<span class="lockic">&#128274;</span>':''}</td><td data-col="entryby">${esc(r.by)}${r.at?' | '+fmtTime(r.at):''}</td>`;
       if(colOrder)reorderRowCells(tr,colOrder);
       const _rowChk=tr.querySelector('.rowSelChk');
       _rowChk.addEventListener('click',ev=>ev.stopPropagation());
@@ -1177,7 +1179,7 @@
   }
   function calcTot(){
     $('totCost').textContent=formDyes.reduce((s,d)=>s+num(d.price)*num(d.pct)/100,0).toFixed(3);
-    $('totPct').textContent=formDyes.reduce((s,d)=>s+num(d.pct),0).toFixed(2);
+    $('totPct').textContent=formDyes.reduce((s,d)=>s+num(d.pct),0).toFixed(3);
   }
   function openForm(r){
     editId=r?r.id:null;
@@ -1429,7 +1431,7 @@
     let h=rows.map(x=>`<div class="viewrow"><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join('');
     h+=`<div class="dyebox" style="margin-top:12px"><table class="dyetbl"><thead><tr><th>Dyes Name</th><th>Shade %</th><th>Price</th><th>Cost</th></tr></thead><tbody>`+
       (r.dyes||[]).map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(pctFmt(d.pct))}</td><td>${esc(p2(d.price))}</td><td>${(num(d.price)*num(d.pct)/100).toFixed(3)} $</td></tr>`).join('')+
-      `</tbody></table><div class="totalrow"><span>Cost/Kg ($): ${costOf(r).toFixed(3)} $</span><span>Shade% : ${pctOf(r).toFixed(2)}%</span></div></div>`;
+      `</tbody></table><div class="totalrow"><span>Cost/Kg ($): ${costOf(r).toFixed(3)} $</span><span>Shade% : ${pctOf(r).toFixed(3)}%</span></div></div>`;
     $('viewBody').innerHTML=h;$('viewOv').classList.add('show');
   };
   $('viewClose').onclick=()=>$('viewOv').classList.remove('show');
@@ -1446,7 +1448,7 @@
     const data=[['#','Date','Marketing Person','Buyer','Shade Name','Yarn Count & Composition','Pretreatment','Labdip No','Shade%','Cost/Kg ($)','Remarks','Entry By','Locked','Dyes Name','Dyes Price','Dye Shade%','Individual Cost/Kg']];
     list.forEach((x,i)=>{
       const r=x.r;
-      const base=[i+1,dt(r.date),r.mkt||'',r.buyer||'',r.shade||'',r.count||'',r.pre||'',r.lab||'',Number(pctOf(r).toFixed(2)),Number(costOf(r).toFixed(3)),r.rem||'',r.by||'',r.locked?'Yes':'No'];
+      const base=[i+1,dt(r.date),r.mkt||'',r.buyer||'',r.shade||'',r.count||'',r.pre||'',r.lab||'',Number(pctOf(r).toFixed(3)),Number(costOf(r).toFixed(3)),r.rem||'',r.by||'',r.locked?'Yes':'No'];
       const dyes=r.dyes||[];
       if(!dyes.length){data.push([...base,'','','','']);}
       else dyes.forEach(d=>{
@@ -1485,7 +1487,7 @@
       '* Marketing Person: '+r.mkt+'\n'+
       '* Shade Name: '+r.shade+'\n'+
       '* Count & Composition: '+r.count+'\n'+
-      '* Total Cost/Kg: USD '+costOf(r).toFixed(2)+' (Shade%: '+pctOf(r).toFixed(2)+'%)\n\n\n'+
+      '* Total Cost/Kg: USD '+costOf(r).toFixed(2)+' (Shade%: '+pctOf(r).toFixed(3)+'%)\n\n\n'+
       'Please be informed that this cost is higher than our normal costing range (USD 0.20/Kg), which is impacting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover this additional cost.\n\n'+
       'Your kind support and cooperation are highly appreciated to resolve this issue.'+'\n'.repeat(6)+
       MAIL_SIGNATURE;
@@ -1521,7 +1523,7 @@
       </div>
       <table class="rt2 dyetable">
         <thead><tr><th style="width:40px">SL</th><th>Dyes Name</th><th class="r" style="width:90px">Shade %</th><th class="r" style="width:90px">Price</th><th class="r" style="width:110px">Cost ($)</th></tr></thead>
-        <tbody>${rows}<tr class="tot"><td colspan="2">Shade% : ${pctOf(r).toFixed(2)}%</td><td colspan="2" class="r">Total Cost/Kg ($)</td><td class="r">${costOf(r).toFixed(3)} $</td></tr></tbody>
+        <tbody>${rows}<tr class="tot"><td colspan="2">Shade% : ${pctOf(r).toFixed(3)}%</td><td colspan="2" class="r">Total Cost/Kg ($)</td><td class="r">${costOf(r).toFixed(3)} $</td></tr></tbody>
       </table>
       ${noteHtml}
       <div class="sign">
@@ -1620,7 +1622,7 @@
   function buildReportHtml(list){
     const rows=list.map((x,i)=>{const r=x.r;
       const dyeHtml=(r.dyes||[]).map(d=>esc(dropFirstWord(d.name))).join(', ');
-      return `<tr><td>${i+1}</td><td>${esc(dt(r.date))}</td><td>${esc(r.mkt)}</td><td>${esc(r.buyer)}</td><td>${esc(r.shade)}</td><td>${esc(r.count)}</td><td>${esc(r.pre)}</td><td>${esc(r.lab)}</td><td class="dyelist">${dyeHtml}</td><td class="r">${pctOf(r).toFixed(2)}%</td><td class="r">${costOf(r).toFixed(3)} $</td><td>${esc(r.rem)}</td></tr>`;}).join('');
+      return `<tr><td>${i+1}</td><td>${esc(dt(r.date))}</td><td>${esc(r.mkt)}</td><td>${esc(r.buyer)}</td><td>${esc(r.shade)}</td><td>${esc(r.count)}</td><td>${esc(r.pre)}</td><td>${esc(r.lab)}</td><td class="dyelist">${dyeHtml}</td><td class="r">${pctOf(r).toFixed(3)}%</td><td class="r">${costOf(r).toFixed(3)} $</td><td>${esc(r.rem)}</td></tr>`;}).join('');
     const now=new Date(),pd=String(now.getDate()).padStart(2,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+now.getFullYear();
     return `<div class="rep land">
       <div class="co">Akij Textile Mills Limited</div>
@@ -1743,7 +1745,7 @@
         '* Marketing Person: '+r.mkt+'\n'+
         '* Shade Name: '+r.shade+'\n'+
         '* Count & Composition: '+r.count+'\n'+
-        '* Total Cost/Kg: USD '+costOf(r).toFixed(2)+' (Shade%: '+pctOf(r).toFixed(2)+'%)\n\n';
+        '* Total Cost/Kg: USD '+costOf(r).toFixed(2)+' (Shade%: '+pctOf(r).toFixed(3)+'%)\n\n';
     });
     body+='Please be informed that these costs are higher than our normal costing range (USD 0.20/Kg), which is impacting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover this additional cost.\n\n'+
       'Your kind support and cooperation are highly appreciated to resolve this issue.'+'\n'.repeat(6)+
@@ -1760,7 +1762,7 @@
     if(_c<=0.2){toast('No need to send message. It\'s safe.');return;}
     const text='Buyer: '+r.buyer+'\n'+
       'Color: '+r.shade+'\n'+
-      'Shade%: '+pctOf(r).toFixed(2)+'%\n'+
+      'Shade%: '+pctOf(r).toFixed(3)+'%\n'+
       'Cost: '+_c.toFixed(2)+'$\n\n'+
       'Please be informed that our lab recipe cost has reached USD '+_c.toFixed(2)+'/Kg, which is higher than our normal costing range 0.2$.\n\n'+
       'This increased cost is affecting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover the additional cost.\n\n'+
@@ -2461,7 +2463,7 @@
           r.pre||'',
           r.lab||'',
           partOf(r),
-          pctOf(r).toFixed(2)+'%',
+          pctOf(r).toFixed(3)+'%',
           costOf(r).toFixed(3),
           r.rem||''
         ];
@@ -2581,7 +2583,7 @@
           esc(r.pre||''),
           esc(r.lab||''),
           esc(partOf(r)),
-          pctOf(r).toFixed(2)+'%',
+          pctOf(r).toFixed(3)+'%',
           costOf(r).toFixed(3),
           esc(r.rem||'')
         ];
