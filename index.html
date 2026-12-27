@@ -2343,6 +2343,21 @@
     const dashMktOrangeBreak=sortedKeys.map(k=>({name:k,count:groupLists[k].filter(r=>dropboxCostClass(r)==='orange').length,total:groupLists[k].length}));
     return {dashTotalRecords,dashRedCount,dashOrangeCount,dashBelow02Count,dash02to025Count,dash025to03Count,dashMktBreak,dashTypeBreak,dashMktRiskBreak,dashMktRedBreak,dashMktOrangeBreak};
   }
+  function computeBuyerStats(rows){
+    const map={};
+    rows.forEach(r=>{
+      const b=r.buyer||'(Unknown)';
+      if(!map[b])map[b]={name:b,ldSet:new Set(),entries:0,normal:0,red:0,ge05:0};
+      const m=map[b];
+      if(r.lab)m.ldSet.add(r.lab);
+      m.entries++;
+      const cls=dropboxCostClass(r);
+      if(cls==='red')m.red++;
+      else m.normal++;
+      if(costOf(r)>=0.5)m.ge05++;
+    });
+    return Object.values(map).map(m=>({name:m.name,ld:m.ldSet.size,entries:m.entries,normal:m.normal,red:m.red,ge05:m.ge05})).sort((a,b)=>a.name.localeCompare(b.name));
+  }
   let pendingDropbox=null;
   $('bDropbox').onclick=()=>{
     const opts=TYPE_OPTIONS.filter(Boolean);
@@ -2373,6 +2388,28 @@
   $('dropboxVerExcel').onclick=()=>runDropboxExport('excel');
   $('dropboxVerWeb').onclick=()=>runDropboxExport('html');
   $('dropboxVerBoth').onclick=()=>runDropboxExport('both');
+  function buildBuyerSheet(wb,allRows,thin,borderAll){
+    thin=thin||{style:'thin',color:{argb:'FF888888'}};
+    borderAll=borderAll||{top:thin,left:thin,bottom:thin,right:thin};
+    const stats=computeBuyerStats(allRows);
+    const header=['Buyer','Total No of LD','No of Recipe Entry','No of Normal LD (below 0.3$)','%','No of LD (0.3$ +)','%','No of LD (0.5$ +)','%'];
+    const ws=wb.addWorksheet('Buyer');
+    const headerRow=ws.addRow(header);
+    headerRow.font={bold:true};
+    headerRow.eachCell({includeEmpty:true},cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFCD5B4'}};});
+    const colMax=header.map(h=>String(h).length);
+    stats.forEach(s=>{
+      const tot=s.ld||0;
+      const pct=n=>tot?((n/tot)*100).toFixed(1)+'%':'0.0%';
+      const rowVals=[s.name,s.ld,s.entries,s.normal,pct(s.normal),s.red,pct(s.red),s.ge05,pct(s.ge05)];
+      ws.addRow(rowVals);
+      rowVals.forEach((v,ci)=>{colMax[ci]=Math.max(colMax[ci],String(v==null?'':v).length);});
+    });
+    colMax.forEach((len,ci)=>{ws.getColumn(ci+1).width=len+2;});
+    ws.eachRow({includeEmpty:true},row=>{row.eachCell({includeEmpty:true},cell=>{cell.border=borderAll;});});
+    ws.autoFilter={from:{row:1,column:1},to:{row:1,column:header.length}};
+    ws.views=[{showGridLines:false,state:'frozen',ySplit:1}];
+  }
   function buildDashboardSheet(wb,sortedKeys,groupLists,mktSheetNames){
     const stats=computeDashboardStats(sortedKeys,groupLists);
     mktSheetNames=mktSheetNames||{};
@@ -2493,6 +2530,8 @@
     const wb=new ExcelJS.Workbook();
     const mktSheetNames=computeMktSheetNames(sortedKeys);
     buildDashboardSheet(wb,sortedKeys,groupLists,mktSheetNames);
+    const allExportedRowsForBuyer=sortedKeys.reduce((acc,k)=>acc.concat(groupLists[k]),[]);
+    buildBuyerSheet(wb,allExportedRowsForBuyer,thin,borderAll);
     sortedKeys.forEach(mktName=>{
       const list=groupLists[mktName];
       const finalName=mktSheetNames[mktName];
@@ -2672,8 +2711,41 @@
     }).join('');
     const highCostRows=allRowsFlat.filter(r=>dropboxCostClass(r)==='red').sort((a,b)=>costOf(b)-costOf(a));
     const highCostTable=`<table class="sheetTable" id="tbl-highcost"><thead><tr>${sheetHeadHtml}</tr></thead><tbody>${buildSheetRowsHtml(highCostRows)}</tbody></table>`;
+    const buyerHeaderCols=['Buyer','Total No of LD','No of Recipe Entry','No of Normal LD (below 0.3$)','%','No of LD (0.3$ +)','%','No of LD (0.5$ +)','%'];
+    const buyerHeadHtml=`<th class="slHeader">SL</th>`+buyerHeaderCols.map((h,ci)=>`<th data-ci="${ci}">${esc(h)}<button type="button" class="filterBtn" data-ci="${ci}">&#9662;</button><div class="filterPanel"></div></th>`).join('');
+    function buildBuyerRowsHtml(stats){
+      const sorted=stats.slice().sort((a,b)=>{
+        const pa=a.ld?a.red/a.ld:0,pb=b.ld?b.red/b.ld:0;
+        return pb-pa;
+      });
+      return sorted.map((s,i)=>{
+        const tot=s.ld||0;
+        const pct=n=>tot?((n/tot)*100).toFixed(1)+'%':'0.0%';
+        const pctNum=n=>tot?((n/tot)*100):0;
+        const vals=[esc(s.name),s.ld,s.entries,s.normal,pct(s.normal),s.red,pct(s.red),s.ge05,pct(s.ge05)];
+        const sortVals=[String(s.name||'').toLowerCase(),s.ld,s.entries,s.normal,pctNum(s.normal),s.red,pctNum(s.red),s.ge05,pctNum(s.ge05)];
+        const tds=vals.map((v,ci)=>`<td data-ci="${ci}" data-sort="${esc(String(sortVals[ci]))}">${v}</td>`).join('');
+        return `<tr><td class="slCell">${i+1}</td>${tds}</tr>`;
+      }).join('');
+    }
+    const buyerStatsInit=computeBuyerStats(allRowsFlat);
+    const buyerwiseHtml=`<div class="dashboard" id="buyerwisePanel">
+      <div class="dashDateFilter">
+        <label>From <input type="date" id="bwFrom"></label>
+        <label>To <input type="date" id="bwTo"></label>
+        <button type="button" class="dashFilterBtn" id="bwApply">Apply</button>
+        <button type="button" class="dashFilterBtn sec" id="bwClear">Clear</button>
+        <button type="button" class="dashFilterBtn" id="bwExcel">Excel</button>
+        <span class="dashDataDuration" id="bwDataDuration">${esc(dataDurationText)}</span>
+      </div>
+      <table id="buyerwiseTbl" style="margin-top:14px">
+        <thead><tr>${buyerHeadHtml}</tr></thead>
+        <tbody id="buyerwiseTbody">${buildBuyerRowsHtml(buyerStatsInit)}</tbody>
+      </table>
+    </div>`;
     return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Yarn Dyeing Lab Recipe Costing - ATML</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden}
@@ -2771,10 +2843,10 @@ footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-
 <header><button class="toggleBtn" id="toggleBtn">&#9776; Menu</button><h1>Yarn Dyeing Lab Recipe Costing - <span id="atmlDbl">ATML</span></h1></header>
 <div class="bodyRow">
 <div class="sidebar" id="sidebar">
-<ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li><li data-idx="highcost">&#128293; High Cost List</li></ul>
+<ul id="topMenu"><li data-idx="dashboard" class="active">&#128202; Dashboard</li><li data-idx="highcost">&#128293; High Cost List</li><li data-idx="buyerwise">&#128181; Buyer Wise</li></ul>
 <h3>Marketing Person</h3><ul id="menuList">${menuItems}</ul></div>
 <div class="main">
-<div class="content" id="mainContent">${dashboardHtml}${highCostTable}${tables}</div>
+<div class="content" id="mainContent">${dashboardHtml}${buyerwiseHtml}${highCostTable}${tables}</div>
 <footer><div class="footer-content"><span class="status-dot"></span><span id="footer-message">Every employee must have a dream to improve his or her career.</span><span class="footer-icon">&#10022;</span></div></footer>
 </div>
 </div>
@@ -2783,6 +2855,7 @@ footer{background:#3072cc;color:#eaf1fc;text-align:center;padding:4px 10px;font-
 var menuLis=document.querySelectorAll('#topMenu li, #menuList li');
 var sheetTables=document.querySelectorAll('.sheetTable');
 var dashboardPanel=document.getElementById('dashboardPanel');
+var buyerwisePanel=document.getElementById('buyerwisePanel');
 function ensureColumnsReady(table){
   ensureFixedWidths(table);
   makeResizable(table);
@@ -2819,13 +2892,23 @@ menuLis.forEach(function(li){
     li.classList.add('active');
     if(li.dataset.idx==='dashboard'){
       sheetTables.forEach(function(t){t.classList.remove('active');});
+      buyerwisePanel.classList.remove('active');
       dashboardPanel.classList.add('active');
       var dF=document.getElementById('dashFrom'),dT=document.getElementById('dashTo');
       if(dF)dF.value='';
       if(dT)dT.value='';
       renderDashboard(ALL_ROWS);
+    }else if(li.dataset.idx==='buyerwise'){
+      sheetTables.forEach(function(t){t.classList.remove('active');});
+      dashboardPanel.classList.remove('active');
+      buyerwisePanel.classList.add('active');
+      var bF=document.getElementById('bwFrom'),bT=document.getElementById('bwTo');
+      if(bF)bF.value='';
+      if(bT)bT.value='';
+      renderBuyerwise(ALL_ROWS);
     }else{
       dashboardPanel.classList.remove('active');
+      buyerwisePanel.classList.remove('active');
       sheetTables.forEach(function(t){t.classList.remove('active');});
       var tbl=document.getElementById('tbl-'+li.dataset.idx);
       tbl.classList.add('active');
@@ -3147,6 +3230,79 @@ document.getElementById('dashFilterClear').addEventListener('click',function(){
   document.getElementById('dashTo').value='';
   renderDashboard(ALL_ROWS);
 });
+function computeBuyerStatsC(rows){
+  var map={};
+  rows.forEach(function(r){
+    var b=r.buyer||'(Unknown)';
+    if(!map[b])map[b]={name:b,ldSet:{},ldCount:0,entries:0,normal:0,red:0,ge05:0};
+    var m=map[b];
+    if(r.lab&&!map[b].ldSet[r.lab]){map[b].ldSet[r.lab]=true;m.ldCount++;}
+    m.entries++;
+    var cls=dropboxCostClassC(r);
+    if(cls==='red')m.red++;
+    else m.normal++;
+    if(costOfC(r)>=0.5)m.ge05++;
+  });
+  var out=[];
+  Object.keys(map).forEach(function(k){out.push({name:map[k].name,ld:map[k].ldCount,entries:map[k].entries,normal:map[k].normal,red:map[k].red,ge05:map[k].ge05});});
+  out.sort(function(a,b){return a.name.localeCompare(b.name);});
+  return out;
+}
+var bwCurrentStats=[];
+function renderBuyerwise(rows){
+  var allDatesC=rows.map(function(r){return r.date;}).filter(Boolean).sort();
+  var durEl=document.getElementById('bwDataDuration');
+  if(durEl)durEl.textContent=allDatesC.length?('Data Duration : '+fmtDashDurDateC(allDatesC[0])+' to '+fmtDashDurDateC(allDatesC[allDatesC.length-1])):'Data Duration : -';
+  var stats=computeBuyerStatsC(rows);
+  stats.sort(function(a,b){
+    var pa=a.ld?a.red/a.ld:0,pb=b.ld?b.red/b.ld:0;
+    return pb-pa;
+  });
+  bwCurrentStats=stats;
+  function pctC(n,tot){return tot?((n/tot)*100).toFixed(1)+'%':'0.0%';}
+  function pctNumC(n,tot){return tot?((n/tot)*100):0;}
+  var html=stats.map(function(s,i){
+    var tot=s.ld||0;
+    var vals=[escC(s.name),s.ld,s.entries,s.normal,pctC(s.normal,tot),s.red,pctC(s.red,tot),s.ge05,pctC(s.ge05,tot)];
+    var sortVals=[String(s.name||'').toLowerCase(),s.ld,s.entries,s.normal,pctNumC(s.normal,tot),s.red,pctNumC(s.red,tot),s.ge05,pctNumC(s.ge05,tot)];
+    var tds=vals.map(function(v,ci){return '<td data-ci="'+ci+'" data-sort="'+escC(String(sortVals[ci]))+'">'+v+'</td>';}).join('');
+    return '<tr><td class="slCell">'+(i+1)+'</td>'+tds+'</tr>';
+  }).join('');
+  document.getElementById('buyerwiseTbody').innerHTML=html;
+  var bwTable=document.getElementById('buyerwiseTbl');
+  if(bwTable)applyFilters(bwTable);
+}
+document.getElementById('bwApply').addEventListener('click',function(){
+  var from=document.getElementById('bwFrom').value;
+  var to=document.getElementById('bwTo').value;
+  var rows=ALL_ROWS;
+  if(from)rows=rows.filter(function(r){return (r.date||'')>=from;});
+  if(to)rows=rows.filter(function(r){return (r.date||'')<=to;});
+  renderBuyerwise(rows);
+});
+document.getElementById('bwClear').addEventListener('click',function(){
+  document.getElementById('bwFrom').value='';
+  document.getElementById('bwTo').value='';
+  renderBuyerwise(ALL_ROWS);
+});
+document.getElementById('bwExcel').addEventListener('click',function(){
+  if(!window.XLSX){alert('Excel library not available (no internet connection?)');return;}
+  var header=['SL','Buyer','Total No of LD','No of Recipe Entry','No of Normal LD (below 0.3$)','%','No of LD (0.3$ +)','%','No of LD (0.5$ +)','%'];
+  var data=[header];
+  var bwTbody=document.getElementById('buyerwiseTbody');
+  var slN=1;
+  Array.from(bwTbody.querySelectorAll('tr')).forEach(function(tr){
+    if(tr.style.display==='none')return;
+    var cells=Array.from(tr.children).map(function(td){return td.textContent.trim();});
+    cells[0]=slN++;
+    data.push(cells);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=header.map(function(h){return {wch:Math.max(12,h.length+2)};});
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Buyer Wise');
+  XLSX.writeFile(wb,'Buyer Wise.xlsx');
+});
 (function(){
   var messages=[
     "Every employee must have a dream to improve his or her career.",
@@ -3341,7 +3497,7 @@ document.getElementById('dashFilterClear').addEventListener('click',function(){
         msgEl.textContent=messages[idx];
         msgEl.style.opacity=1;
       },400);
-    },3500);
+    },5500);
   }
 })();
 (function(){
