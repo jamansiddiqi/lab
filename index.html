@@ -2347,16 +2347,17 @@
     const map={};
     rows.forEach(r=>{
       const b=r.buyer||'(Unknown)';
-      if(!map[b])map[b]={name:b,ldSet:new Set(),entries:0,normal:0,red:0,ge05:0};
+      if(!map[b])map[b]={name:b,total:0,entries:0,normal:0,red:0,ge05:0};
       const m=map[b];
-      if(r.lab)m.ldSet.add(r.lab);
-      m.entries++;
+      m.total++;
+      const hasPct=pctOf(r)!==0;
+      if(hasPct)m.entries++;
       const cls=dropboxCostClass(r);
       if(cls==='red')m.red++;
-      else m.normal++;
+      else if(hasPct)m.normal++;
       if(costOf(r)>=0.5)m.ge05++;
     });
-    return Object.values(map).map(m=>({name:m.name,ld:m.ldSet.size,entries:m.entries,normal:m.normal,red:m.red,ge05:m.ge05})).sort((a,b)=>a.name.localeCompare(b.name));
+    return Object.values(map).map(m=>({name:m.name,ld:m.total,entries:m.entries,normal:m.normal,red:m.red,ge05:m.ge05})).sort((a,b)=>a.name.localeCompare(b.name));
   }
   let pendingDropbox=null;
   $('bDropbox').onclick=()=>{
@@ -2368,12 +2369,12 @@
   $('dropboxVerCancel').onclick=()=>{pendingDropbox=null;$('dropboxVerOv').classList.remove('show');};
   async function runDropboxExport(mode){
     if(!pendingDropbox)return;
-    const {sortedKeys,groupLists,rows,selTypes}=pendingDropbox;
+    const {sortedKeys,groupLists,rows,selTypes,buyerRows}=pendingDropbox;
     if(mode==='excel'||mode==='both'){
-      await buildDropboxExcel(sortedKeys,groupLists);
+      await buildDropboxExcel(sortedKeys,groupLists,buyerRows);
     }
     if(mode==='html'||mode==='both'){
-      const htmlStr=buildDropboxHtml(sortedKeys,groupLists,selTypes);
+      const htmlStr=buildDropboxHtml(sortedKeys,groupLists,selTypes,buyerRows);
       const blob=new Blob([htmlStr],{type:'text/html'});
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a');
@@ -2521,7 +2522,7 @@
     });
     return map;
   }
-  async function buildDropboxExcel(sortedKeys,groupLists){
+  async function buildDropboxExcel(sortedKeys,groupLists,buyerRows){
     const header=DROPBOX_HEADER;
     const COST_COL=14;/* 1-based column index of Cost/Kg ($) */
     const DATE_COL=4;/* 1-based column index of Date */
@@ -2530,7 +2531,7 @@
     const wb=new ExcelJS.Workbook();
     const mktSheetNames=computeMktSheetNames(sortedKeys);
     buildDashboardSheet(wb,sortedKeys,groupLists,mktSheetNames);
-    const allExportedRowsForBuyer=sortedKeys.reduce((acc,k)=>acc.concat(groupLists[k]),[]);
+    const allExportedRowsForBuyer=buyerRows||sortedKeys.reduce((acc,k)=>acc.concat(groupLists[k]),[]);
     buildBuyerSheet(wb,allExportedRowsForBuyer,thin,borderAll);
     sortedKeys.forEach(mktName=>{
       const list=groupLists[mktName];
@@ -2584,7 +2585,7 @@
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
-  function buildDropboxHtml(sortedKeys,groupLists,selTypes){
+  function buildDropboxHtml(sortedKeys,groupLists,selTypes,buyerRows){
     const includeAtmlNo=Array.isArray(selTypes)&&selTypes.includes('Deskloom');
     const excludeColIdx=new Set();
     DROPBOX_HEADER.forEach((h,idx)=>{
@@ -2728,7 +2729,8 @@
         return `<tr><td class="slCell">${i+1}</td>${tds}</tr>`;
       }).join('');
     }
-    const buyerStatsInit=computeBuyerStats(allRowsFlat);
+    const buyerRowsFlat=buyerRows||allRowsFlat;
+    const buyerStatsInit=computeBuyerStats(buyerRowsFlat);
     const buyerwiseHtml=`<div class="dashboard" id="buyerwisePanel">
       <div class="dashDateFilter">
         <label>From <input type="date" id="bwFrom"></label>
@@ -2905,7 +2907,7 @@ menuLis.forEach(function(li){
       var bF=document.getElementById('bwFrom'),bT=document.getElementById('bwTo');
       if(bF)bF.value='';
       if(bT)bT.value='';
-      renderBuyerwise(ALL_ROWS);
+      renderBuyerwise(ALL_ROWS_BUYER);
     }else{
       dashboardPanel.classList.remove('active');
       buyerwisePanel.classList.remove('active');
@@ -3020,7 +3022,7 @@ function sortTableByColumn(table,ci,dir){
     var td=tr.querySelector(':scope > [data-ci="'+ci+'"]');
     return td?td.dataset.sort:'';
   }
-  var isNumeric=rows.every(function(tr){var v=getSort(tr);return v===''||/^-?\d+(\.\d+)?$/.test(v);});
+  var isNumeric=rows.every(function(tr){var v=getSort(tr);return v===''||/^-?\\d+(\\.\\d+)?$/.test(v);});
   rows.sort(function(a,b){
     var va=getSort(a),vb=getSort(b),cmp;
     if(isNumeric)cmp=(parseFloat(va)||0)-(parseFloat(vb)||0);
@@ -3083,6 +3085,7 @@ document.addEventListener('click',function(e){
 });
 /* ---------- Dashboard date-range filter (client-side recompute) ---------- */
 var ALL_ROWS = ${safeInlineJson(allRowsFlat)};
+var ALL_ROWS_BUYER = ${safeInlineJson(buyerRowsFlat)};
 var FULL_DB_JSON = ${safeInlineJson(db)};
 (function(){
   var el=document.getElementById('atmlDbl');
@@ -3230,21 +3233,23 @@ document.getElementById('dashFilterClear').addEventListener('click',function(){
   document.getElementById('dashTo').value='';
   renderDashboard(ALL_ROWS);
 });
+function pctOfC(r){var arr=r.dyes||[];var s=0;for(var i=0;i<arr.length;i++){s+=numC(arr[i].pct);}return s;}
 function computeBuyerStatsC(rows){
   var map={};
   rows.forEach(function(r){
     var b=r.buyer||'(Unknown)';
-    if(!map[b])map[b]={name:b,ldSet:{},ldCount:0,entries:0,normal:0,red:0,ge05:0};
+    if(!map[b])map[b]={name:b,total:0,entries:0,normal:0,red:0,ge05:0};
     var m=map[b];
-    if(r.lab&&!map[b].ldSet[r.lab]){map[b].ldSet[r.lab]=true;m.ldCount++;}
-    m.entries++;
+    m.total++;
+    var hasPct=pctOfC(r)!==0;
+    if(hasPct)m.entries++;
     var cls=dropboxCostClassC(r);
     if(cls==='red')m.red++;
-    else m.normal++;
+    else if(hasPct)m.normal++;
     if(costOfC(r)>=0.5)m.ge05++;
   });
   var out=[];
-  Object.keys(map).forEach(function(k){out.push({name:map[k].name,ld:map[k].ldCount,entries:map[k].entries,normal:map[k].normal,red:map[k].red,ge05:map[k].ge05});});
+  Object.keys(map).forEach(function(k){out.push({name:map[k].name,ld:map[k].total,entries:map[k].entries,normal:map[k].normal,red:map[k].red,ge05:map[k].ge05});});
   out.sort(function(a,b){return a.name.localeCompare(b.name);});
   return out;
 }
@@ -3275,7 +3280,7 @@ function renderBuyerwise(rows){
 document.getElementById('bwApply').addEventListener('click',function(){
   var from=document.getElementById('bwFrom').value;
   var to=document.getElementById('bwTo').value;
-  var rows=ALL_ROWS;
+  var rows=ALL_ROWS_BUYER;
   if(from)rows=rows.filter(function(r){return (r.date||'')>=from;});
   if(to)rows=rows.filter(function(r){return (r.date||'')<=to;});
   renderBuyerwise(rows);
@@ -3283,7 +3288,7 @@ document.getElementById('bwApply').addEventListener('click',function(){
 document.getElementById('bwClear').addEventListener('click',function(){
   document.getElementById('bwFrom').value='';
   document.getElementById('bwTo').value='';
-  renderBuyerwise(ALL_ROWS);
+  renderBuyerwise(ALL_ROWS_BUYER);
 });
 document.getElementById('bwExcel').addEventListener('click',function(){
   if(!window.XLSX){alert('Excel library not available (no internet connection?)');return;}
@@ -3334,6 +3339,7 @@ document.getElementById('bwExcel').addEventListener('click',function(){
     if(!selTypes.length){toast('Please select at least one Type');return;}
     const rows=db.records.filter(r=>selTypes.includes(r.type)&&costOf(r)>0);
     if(!rows.length){toast('No matching records found (Cost/Kg must be greater than 0)',4000);return;}
+    const buyerRows=db.records.filter(r=>selTypes.includes(r.type));
     const groups={};
     rows.forEach(r=>{
       const key=(r.mkt||'').trim()||'Unknown';
@@ -3342,7 +3348,7 @@ document.getElementById('bwExcel').addEventListener('click',function(){
     const sortedKeys=Object.keys(groups).sort((a,b)=>a.localeCompare(b));
     const groupLists={};
     sortedKeys.forEach(k=>{groupLists[k]=[...groups[k]].sort((a,b)=>(b.date||'').localeCompare(a.date||''));});
-    pendingDropbox={sortedKeys,groupLists,rows,selTypes};
+    pendingDropbox={sortedKeys,groupLists,rows,selTypes,buyerRows};
     $('dropboxOv').classList.remove('show');
     $('dropboxVerOv').classList.add('show');
   };
