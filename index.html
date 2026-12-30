@@ -1815,17 +1815,20 @@
     if(ok)toast('Mail opened & High-Cost.pdf downloaded - browser security does not allow auto-attaching files to mailto, please attach High-Cost.pdf in Outlook manually.',6000);
   };
   function buildMailTableHtml(picked){
-    const thS='border:1px solid #888888;background:#D9E1F2;padding:9px 14px;font-weight:bold;text-align:left;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
+    const thS='border:1px solid #888888;background:#D9E1F2;color:#FF0000;padding:9px 14px;font-weight:bold;text-align:left;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
     const tdS='border:1px solid #888888;padding:9px 14px;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
     const tdR=tdS+';text-align:right';
     const tdShade=tdS+';color:#1155cc';
-    const heads=['SL','Date','Marketing','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)','Remarks'];
+    const showAtml=picked.some(x=>x.r.atml);
+    const heads=['SL'];
+    if(showAtml)heads.push('ATML No');
+    heads.push('Date','Marketing','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)','Remarks');
     const headRow='<tr>'+heads.map(h=>`<th style="${thS}">${esc(h)}</th>`).join('')+'</tr>';
     const bodyRows=picked.map((x,i)=>{
       const r=x.r;
-      return '<tr>'+
-        `<td style="${tdS}">${i+1}</td>`+
-        `<td style="${tdS}">${esc(dt(r.date))}</td>`+
+      let cells=`<td style="${tdS}">${i+1}</td>`;
+      if(showAtml)cells+=`<td style="${tdS}">${r.atml?'ATML-'+esc(r.atml):''}</td>`;
+      cells+=`<td style="${tdS}">${esc(dt(r.date))}</td>`+
         `<td style="${tdS}">${esc(r.mkt)}</td>`+
         `<td style="${tdS}">${esc(r.buyer)}</td>`+
         `<td style="${tdShade}">${esc(r.shade)}</td>`+
@@ -1833,8 +1836,8 @@
         `<td style="${tdS}">${esc(r.lab)}</td>`+
         `<td style="${tdR}">${pctOf(r).toFixed(3)}%</td>`+
         `<td style="${tdR}">${costOf(r).toFixed(3)} $</td>`+
-        `<td style="${tdS}">${esc(r.rem)}</td>`+
-      '</tr>';
+        `<td style="${tdS}">${esc(r.rem)}</td>`;
+      return '<tr>'+cells+'</tr>';
     }).join('');
     return `<table style="border-collapse:collapse">${headRow}${bodyRows}</table>`;
   }
