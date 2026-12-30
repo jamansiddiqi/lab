@@ -670,6 +670,18 @@
   </form>
 </div>
 
+<div class="overlay" id="mailTableOv">
+  <div class="modal xl">
+    <h2>Mail Table Ready</h2>
+    <p>Mail client mailto diye khule geche. Nicher "Copy Table" button-e click kore table-ta copy korun, tarpor mail body-te &gt;&gt;&gt; PASTE TABLE HERE &lt;&lt;&lt; jaygay click kore Ctrl+V diye paste korun.</p>
+    <div id="mailTableWrap" style="max-height:60vh;overflow:auto;border:1px solid #ddd;border-radius:6px;margin-bottom:14px"></div>
+    <div class="actions">
+      <button type="button" class="btn sec" id="mailTableClose">Close</button>
+      <button type="button" class="btn" id="mailTableCopy">Copy Table</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="impDupOv">
   <div class="modal">
     <h2>Duplicate Labdip No Found</h2>
@@ -1789,25 +1801,67 @@
     const buyers=[...new Set(picked.map(x=>x.r.buyer))].join(', ');
     const subject='Regarding Lab Dyeing Recipe Cost and Pricing Review - Multiple Records ('+picked.length+' records)';
     let body='Dear Sir,\nAssalamu Alaikum.\n\n'+
-      'I would like to bring to your attention that the following laboratory dyeing recipe costs have increased significantly. Below are the key details from the report:\n\n';
-    picked.forEach((x,i)=>{
-      const r=x.r;
-      body+=(i+1)+') SL '+x.n+'\n'+
-        '* Labdip No: '+r.lab+'\n'+
-        '* Buyer Name: '+r.buyer+'\n'+
-        '* Marketing Person: '+r.mkt+'\n'+
-        '* Shade Name: '+r.shade+'\n'+
-        '* Count & Composition: '+r.count+'\n'+
-        '* Total Cost/Kg: USD '+costOf(r).toFixed(2)+' (Shade%: '+pctOf(r).toFixed(3)+'%)\n\n';
-    });
-    body+='Please be informed that these costs are higher than our normal costing range (USD 0.20/Kg), which is impacting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover this additional cost.\n\n'+
+      'I would like to bring to your attention that the following laboratory dyeing recipe costs have increased significantly. Below are the key details from the report:\n\n'+
+      '>>> PASTE TABLE HERE (Ctrl+V) <<<\n\n'+
+      'Please be informed that these costs are higher than our normal costing range (USD 0.20/Kg), which is impacting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover this additional cost.\n\n'+
       'Your kind support and cooperation are highly appreciated to resolve this issue.'+'\n'.repeat(6)+
       MAIL_SIGNATURE;
     const mailto='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
     window.location.href=mailto;
-    const fname='LAB_Recipe_MultiMail_'+picked.map(x=>x.n).join('-')+'.pdf';
+    const fname='High-Cost.pdf';
     const ok=await pdfFromHtml(buildReportHtml(picked),fname);
-    if(ok)toast('Mail opened & PDF downloaded - please attach the PDF in Outlook manually.');
+    $('mailTableWrap').innerHTML=buildMailTableHtml(picked);
+    $('mailTableOv').classList.add('show');
+    if(ok)toast('Mail opened & High-Cost.pdf downloaded - browser security does not allow auto-attaching files to mailto, please attach High-Cost.pdf in Outlook manually.',6000);
+  };
+  function buildMailTableHtml(picked){
+    const thS='border:1px solid #888888;background:#D9E1F2;padding:9px 14px;font-weight:bold;text-align:left;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
+    const tdS='border:1px solid #888888;padding:9px 14px;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
+    const tdR=tdS+';text-align:right';
+    const tdShade=tdS+';color:#1155cc';
+    const heads=['SL','Date','Marketing','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)','Remarks'];
+    const headRow='<tr>'+heads.map(h=>`<th style="${thS}">${esc(h)}</th>`).join('')+'</tr>';
+    const bodyRows=picked.map((x,i)=>{
+      const r=x.r;
+      return '<tr>'+
+        `<td style="${tdS}">${i+1}</td>`+
+        `<td style="${tdS}">${esc(dt(r.date))}</td>`+
+        `<td style="${tdS}">${esc(r.mkt)}</td>`+
+        `<td style="${tdS}">${esc(r.buyer)}</td>`+
+        `<td style="${tdShade}">${esc(r.shade)}</td>`+
+        `<td style="${tdS}">${esc(r.count)}</td>`+
+        `<td style="${tdS}">${esc(r.lab)}</td>`+
+        `<td style="${tdR}">${pctOf(r).toFixed(3)}%</td>`+
+        `<td style="${tdR}">${costOf(r).toFixed(3)} $</td>`+
+        `<td style="${tdS}">${esc(r.rem)}</td>`+
+      '</tr>';
+    }).join('');
+    return `<table style="border-collapse:collapse">${headRow}${bodyRows}</table>`;
+  }
+  $('mailTableClose').onclick=()=>{$('mailTableOv').classList.remove('show');};
+  $('mailTableCopy').onclick=async()=>{
+    const tableEl=$('mailTableWrap').querySelector('table');
+    if(!tableEl){toast('Table not found');return;}
+    let copied=false;
+    try{
+      const range=document.createRange();
+      range.selectNode(tableEl);
+      const sel=window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      copied=document.execCommand('copy');
+      sel.removeAllRanges();
+    }catch(e){copied=false;}
+    if(!copied&&navigator.clipboard&&window.ClipboardItem){
+      try{
+        const htmlBlob=new Blob([tableEl.outerHTML],{type:'text/html'});
+        const textBlob=new Blob([tableEl.innerText],{type:'text/plain'});
+        await navigator.clipboard.write([new ClipboardItem({'text/html':htmlBlob,'text/plain':textBlob})]);
+        copied=true;
+      }catch(e){copied=false;}
+    }
+    if(copied)toast('Table copied! Mail body-te click kore Ctrl+V diye paste korun (>>> PASTE TABLE HERE <<< jaygay).',5000);
+    else toast('Copy failed - table-ta select kore Ctrl+C chapun.',4000);
   };
   $('bWhatsapp').onclick=()=>{
     const r=sel();if(!r)return;
