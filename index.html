@@ -412,6 +412,8 @@
     .rep .sign{break-inside:avoid}
   .rep table.rt2 tr{break-inside:avoid}
   .rep table.rt2.small{font-size:12px}
+  .rep table.rt2.hc{font-size:15px}
+  .rep table.rt2.hc th,.rep table.rt2.hc td{padding:10px 13px}
   .rep .meta{display:flex;justify-content:space-between;font-size:13px;margin-bottom:12px;gap:20px}
   @page{size:A4;margin:14mm}
   @media print{
@@ -1715,6 +1717,43 @@
     setPage('landscape');
     window.print();
   };
+  /* ---------- High-Cost.pdf (Multiple Mail attachment) - same column set/order as the mail body table, larger readable font ---------- */
+  function buildHighCostReportHtml(list){
+    const showAtml=list.some(x=>x.r.atml);
+    const heads=['SL','Date','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)'];
+    if(showAtml)heads.push('ATML No');
+    heads.push('Marketing','Remarks');
+    const headHtml='<tr>'+heads.map(h=>{
+      const isR=(h==='Shade%'||h==='Cost/Kg ($)');
+      const w=h==='SL'?' style="width:34px"':'';
+      return `<th${w}${isR?' class="r"':''}>${esc(h)}</th>`;
+    }).join('')+'</tr>';
+    const rows=list.map((x,i)=>{const r=x.r;
+      let tds=`<td>${i+1}</td><td>${esc(dt(r.date))}</td><td>${esc(r.buyer)}</td><td>${esc(r.shade)}</td><td>${esc(r.count)}</td><td>${esc(r.lab)}</td><td class="r">${pctOf(r).toFixed(3)}%</td><td class="r">${costOf(r).toFixed(3)} $</td>`;
+      if(showAtml)tds+=`<td>${r.atml?'ATML-'+esc(r.atml):''}</td>`;
+      tds+=`<td>${esc(r.mkt)}</td><td>${esc(r.rem)}</td>`;
+      return `<tr>${tds}</tr>`;
+    }).join('');
+    const now=new Date(),pd=String(now.getDate()).padStart(2,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+now.getFullYear();
+    return `<div class="rep land">
+      <div class="co">Akij Textile Mills Limited</div>
+      <div class="un">Yarn Dyeing Unit</div>
+      <div class="lb">Laboratory</div>
+      <div class="line"></div>
+      <div class="rt">LAB Dyeing Recipe &amp; Costing - High Cost Records Report</div>
+      <div class="meta"><div></div><div style="white-space:nowrap"><b>Print Date:</b> ${pd}</div></div>
+      <table class="rt2 hc">
+        <thead>${headHtml}</thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="costnote"><p><b>Note:</b> This increased cost is affecting our target costing. Therefore, we need to review the current pricing and take necessary steps to negotiate a price increase with the buyer to cover the additional cost.</p></div>
+      <div class="sign">
+        <div><div class="nm">Auto-Generated</div><div class="ln">Prepared By</div></div>
+        <div><div class="nm"></div><div class="ln">Checked By</div></div>
+        <div><div class="nm"></div><div class="ln">Approved By</div></div>
+      </div>
+    </div>`;
+  }
   /* ---------- Multiple Mail: enter serial no(s), mail body with all info + a downloaded PDF report of just those serials ---------- */
   async function pdfFromHtml(innerHtml,filename){
     if(typeof html2canvas==='undefined'||typeof window.jspdf==='undefined'){toast('PDF library not loaded (check internet connection)');return false;}
@@ -1809,33 +1848,33 @@
     const mailto='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
     window.location.href=mailto;
     const fname='High-Cost.pdf';
-    const ok=await pdfFromHtml(buildReportHtml(picked),fname);
+    const ok=await pdfFromHtml(buildHighCostReportHtml(picked),fname);
     $('mailTableWrap').innerHTML=buildMailTableHtml(picked);
     $('mailTableOv').classList.add('show');
     if(ok)toast('Mail opened & High-Cost.pdf downloaded - browser security does not allow auto-attaching files to mailto, please attach High-Cost.pdf in Outlook manually.',6000);
   };
   function buildMailTableHtml(picked){
-    const thS='border:1px solid #888888;background:#D9E1F2;color:#FF0000;padding:9px 14px;font-weight:bold;text-align:left;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
-    const tdS='border:1px solid #888888;padding:9px 14px;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:16px';
+    const thS='border:1px solid #888888;background:#D9E1F2;color:#FF0000;padding:9px 14px;font-weight:bold;text-align:left;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:14px';
+    const tdS='border:1px solid #888888;padding:9px 14px;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:14px';
     const tdR=tdS+';text-align:right';
     const tdShade=tdS+';color:#1155cc';
     const showAtml=picked.some(x=>x.r.atml);
-    const heads=['SL'];
+    const heads=['SL','Date','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)'];
     if(showAtml)heads.push('ATML No');
-    heads.push('Date','Marketing','Buyer','Shade Name','Count','Labdip No','Shade%','Cost/Kg ($)','Remarks');
+    heads.push('Marketing','Remarks');
     const headRow='<tr>'+heads.map(h=>`<th style="${thS}">${esc(h)}</th>`).join('')+'</tr>';
     const bodyRows=picked.map((x,i)=>{
       const r=x.r;
-      let cells=`<td style="${tdS}">${i+1}</td>`;
-      if(showAtml)cells+=`<td style="${tdS}">${r.atml?'ATML-'+esc(r.atml):''}</td>`;
-      cells+=`<td style="${tdS}">${esc(dt(r.date))}</td>`+
-        `<td style="${tdS}">${esc(r.mkt)}</td>`+
+      let cells=`<td style="${tdS}">${i+1}</td>`+
+        `<td style="${tdS}">${esc(dt(r.date))}</td>`+
         `<td style="${tdS}">${esc(r.buyer)}</td>`+
         `<td style="${tdShade}">${esc(r.shade)}</td>`+
         `<td style="${tdS}">${esc(r.count)}</td>`+
         `<td style="${tdS}">${esc(r.lab)}</td>`+
         `<td style="${tdR}">${pctOf(r).toFixed(3)}%</td>`+
-        `<td style="${tdR}">${costOf(r).toFixed(3)} $</td>`+
+        `<td style="${tdR}">${costOf(r).toFixed(3)} $</td>`;
+      if(showAtml)cells+=`<td style="${tdS}">${r.atml?'ATML-'+esc(r.atml):''}</td>`;
+      cells+=`<td style="${tdS}">${esc(r.mkt)}</td>`+
         `<td style="${tdS}">${esc(r.rem)}</td>`;
       return '<tr>'+cells+'</tr>';
     }).join('');
